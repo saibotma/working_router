@@ -196,6 +196,14 @@ Each pass selects its reviewers and the scope they judge:
   fix addresses. Reviewers report only P0 and P1 findings and regressions of any
   severity, where a fix broke behavior that worked before it.
 
+A new requirement starts a new review loop. When the user asks for a change to
+the candidate or decides an escalation, the next pass is pass 1 again: the
+complete candidate after the change becomes the original candidate, and every
+reviewer whose trigger it meets judges all of it and reports findings of every
+severity. Pass the user's decisions and the advisories already recorded, so that
+reviewers do not report them again. A fix for a blocking finding continues the
+current loop.
+
 Reviewers rate the severity of their findings by their own definition, as the
 reviewer procedure describes. Severity decides only what a reviewer reports from
 pass 3 on; whether a reported finding is fixed follows from
@@ -334,9 +342,10 @@ reviewers; rerun only the intent reviewer.
 
 If the candidate changes after a review pass, update the complete candidate and
 change log, perform relevant validation, and run the next pass as
-[Review Passes](#review-passes) describes. This includes test-only changes,
-formatting, and exact removals or reversions. An approval covers only the
-candidate state its reviewer judged; the next pass judges the changes since.
+[Review Passes](#review-passes) describes, starting again at pass 1 after a new
+requirement. This includes test-only changes, formatting, and exact removals or
+reversions. An approval covers only the candidate state its reviewer judged; the
+next pass judges the changes since.
 
 Complete the loop only when every reviewer of the latest pass has approved the
 unchanged candidate, relevant validation passes, and no blocking findings or

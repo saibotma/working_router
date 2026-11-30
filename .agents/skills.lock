@@ -3,7 +3,7 @@ version: 1
 sources:
   agent-stack:
     url: https://github.com/appelladev/agent-stack.git
-    commit: c7dffaa64676b0ad91db7afb176ddc662c484704
+    commit: 93839d379844c88c7b4413e1dbd87fdf5308cfab
     skills:
       address-pr-comments: []
       agent-tooling: []
@@ -140,7 +140,7 @@ skills:
     hash: sha256-1a4eee2226c1d21dabfe408af0beb628770a68ae75547d9dd16b0e70b000bbb6
   pr-description:
     source: agent-stack
-    hash: sha256-ccd1eb6078b8daa39a5455454d1866a248ac9eb7422c6070ccc74f26890a6000
+    hash: sha256-7ea30bea08e299dd486cce5fa66b26f3a5fb0db3dc0f97ec798b04438e3a786e
   pr-monitoring:
     source: agent-stack
     hash: sha256-70444fa06940f81fe0fa251a9f29b63e4f532312c29c321e56ff8840d3940f24
@@ -149,10 +149,10 @@ skills:
     hash: sha256-0ae4b7c8c91e5368177d4a1811878c3cde09bc8ed47ec0f3dd97816c3fb2f55b
   review:
     source: agent-stack
-    hash: sha256-fcb81cea6c37f2e0f6c9dc68cf00a3dbde6727afe27aeb862a7bbc65f7fccc85
+    hash: sha256-4b2169d3fe0884ef7285a3a0bdfbf9d206f9a74ad430f6323e35be08c35a3f0c
   simulators:
     source: agent-stack
-    hash: sha256-efc9c88d5441c47a2c900f78d6ac4996f5394218bde814299a4d06aeca7bcffc
+    hash: sha256-22ad6a28bdf7b7cd506c1486a295ed34db430f92cac7d139f0a81466898bc7ef
   sync-pr:
     source: agent-stack
     hash: sha256-63001cec45e8a57f4f143ab3f822f0df67db2b5fce16e2f5488d79dee3200492
@@ -164,4 +164,4 @@ skills:
     hash: sha256-0be0a0e22b57bdae7b566d56d2f9b7046486ed12b181bb825a318d1647a3269f
   verification:
     source: agent-stack
-    hash: sha256-02f7775a6f94b40d57b19e3535cf6b322c028d067175d9bfd8eb51e8f0708440
+    hash: sha256-20cfd84d5a3570727994596713b9e2fc91ab926284b64858544b68848b177949
