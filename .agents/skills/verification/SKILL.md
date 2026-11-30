@@ -177,13 +177,21 @@ behavior only in the default setup.
 
 Each check passes, fails, or is inconclusive, with what you observed. Keep the
 checks with their results, observations, and captures as the verification
-record, which `pr-description` and its reviewer use.
+record, which `pr-description` and its reviewer use. Run every planned check
+before you report the change done. When a blocker goes away, such as when a way
+to run a component locally is added, run the checks it blocked, including their
+captures of the state before the change.
 
 - A failure caused by the change is a defect. When a test can reasonably
   reproduce it, write the failing test first, then fix the defect and run the
   check again.
-- An inconclusive check states what could not be observed and why. It goes to a
-  human, as `pr-description` describes.
+- An inconclusive check states what could not be observed and what blocked it.
+  Only a blocker that you may not or cannot remove makes a check inconclusive,
+  such as a failed environment, missing access, or a state you cannot reach, as
+  [Environment](#environment) and [Proof Standards](#proof-standards) describe.
+  Time, effort, and enough evidence from other checks are no blockers, so run
+  the check instead. An inconclusive check goes to a human, as `pr-description`
+  describes.
 - When nothing could be verified, such as because the product did not start,
   every planned check that needs the running product is inconclusive. List each
   one with what blocked it, and name the blocker under **Limitations and
@@ -199,7 +207,9 @@ the change:
 - for changed existing UI and for bug fixes, the same state before the change,
   captured before you change the code, so that the human can compare, in the
   default setup unless the change fixes a break in the narrow setup with large
-  text;
+  text. When you could not capture it then, capture it later from the target
+  branch, run the same way as the change. A missing capture follows the same
+  rule as an inconclusive check in [Judging](#judging);
 - for other surfaces, the request and response, the command output, or the
   rendered message.
 
@@ -217,7 +227,8 @@ checks again and replace their evidence.
 
 ## Cleanup
 
-Stop what you started and nothing else: close devices as `simulators` describes
-and preview tabs you opened, sign out, stop servers, delete deployed instances
-you created unless the extension says to keep them, remove data you created on
-shared instances, and delete local captures once they are uploaded.
+Once every planned check has a result, stop what you started and nothing else:
+close devices as `simulators` describes and preview tabs you opened, sign out,
+stop servers, delete deployed instances you created unless the extension says to
+keep them, remove data you created on shared instances, and delete local
+captures once they are uploaded.

@@ -13,7 +13,7 @@ Use simulators and emulators through the agent harness's device tools, such as
 T3 Code's `device_list`, `device_open`, `device_screenshot`, and `device_close`,
 and drive an open device with the `agent-device` command that `device_open`
 returns. Leased devices come from
-[Simlock](https://github.com/callstackincubator/simlock) 0.7 or newer.
+[Simlock](https://github.com/callstackincubator/simlock) 0.9 or newer.
 
 ## Choosing a device
 
@@ -145,4 +145,6 @@ picks up a new size only then.
   changing Simlock's configuration or installing tools, because both change the
   machine for every project.
   [Setting up Simlock](references/setting-up-simlock.md) lists the steps that
-  devices need.
+  devices need. An error that calls the RPC protocol incompatible means that
+  Simlock and `agent-device` don't match, and step 1 there names the versions
+  that work together.

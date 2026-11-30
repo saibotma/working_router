@@ -6,11 +6,16 @@ check in the simulators skill points to a missing step. Each step changes the
 machine for every project, so show the user the steps you plan to run and run
 them only after they agree.
 
-1. Install Simlock 0.7 or newer and `agent-device` 0.21.28 or newer globally,
+1. Install Simlock 0.9 or newer and `agent-device` 0.21.40 or newer globally,
    such as with `npm i -g simlock agent-device`. Simlock runs `agent-device`
-   from `PATH`, and opening a device fails without it. Update an installed
-   Simlock with `simlock update`, which waits until no device is leased,
-   installs the newest release, and restarts Simlock.
+   from `PATH`, and opening a device fails without it. From these versions on,
+   Simlock and `agent-device` refuse each other's older versions, so update both
+   together, while `simlock status --json` lists no lease: first `agent-device`
+   with `npm i -g agent-device`, because Simlock never updates it, then Simlock
+   with `simlock update`, which installs the newest release and restarts
+   Simlock. Update `agent-device` on every other machine whose agents lease
+   devices from this Mac at the same time, because their older versions are
+   refused too.
 2. Turn on the capabilities that harnesses need to drive and show a device:
 
    ```sh
@@ -30,8 +35,10 @@ them only after they agree.
    [Switch the device set](https://callstackincubator.github.io/simlock/docs/using-devices/build-and-run/#switch-the-device-set)
    describes.
 4. Keep Simlock's warm pool on a machine that only runs agents. It keeps booted
-   devices ready for the models agents lease, so a lease starts faster. Turn it
-   off with `simlock config set warmPool.enabled false` on a machine that
+   devices ready for the models agents lease, so a lease starts faster. After a
+   lease, it waits `warmPool.refillDelayMs`, 60 s by default, before it boots a
+   replacement, so leave a pool that looks short right after a lease alone. Turn
+   it off with `simlock config set warmPool.enabled false` on a machine that
    someone also works on, such as a laptop, because each warm device costs
    memory and disk while nobody uses it. Ask the user which kind of machine it
    is when you can't tell.

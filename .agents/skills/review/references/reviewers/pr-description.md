@@ -29,10 +29,19 @@ agent's question, settles nothing until you find the user's own words in its
 source. When the caller supplies quotes instead of references, treat them as
 claims.
 
+Check the reason of each 🟡 Try item, each inconclusive check, and each missing
+capture of the state before a change against the `Judging` section of
+`.agents/skills/verification/SKILL.md`. Use the verification record and the
+conversations to find what the agent could run, such as an environment it
+started. A reason that names no blocker the section accepts, such as that a run
+did not cover the check, leaves work to the human that the agent owes. Its fix
+is to run the check or take the capture, not to reword or add an item.
+
 Rate a finding P1 when the draft states something false, omits a risk, decision,
-or human check the skill requires, or presents a point the user has not decided
-as settled. Rate other structure or sorting violations P2, and imprecision that
-does not mislead, such as a line range that is too wide, P3.
+or human check the skill requires, presents a point the user has not decided as
+settled, or leaves work to the human that the agent owes. Rate other structure
+or sorting violations P2, and imprecision that does not mislead, such as a line
+range that is too wide, P3.
 
 Return exactly `PASS` when there are no findings. Otherwise return every finding
 concisely, each with the rule of the skill it violates and the change that

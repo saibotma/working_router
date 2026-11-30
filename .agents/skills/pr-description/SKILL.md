@@ -213,7 +213,9 @@ risk.
      truncating a title.
    - **What the agent could not verify,** such as an inconclusive check, or how
      a gesture or animation feels: 🟡 Try, with what to try, where, and why the
-     agent could not.
+     agent could not. The reason names a blocker that `verification` accepts in
+     its `Judging` section. A check that the agent could run but did not is no
+     Try item: run it, then sort its result.
 
    Behavior that a test can prove exactly, such as who receives a message, when,
    or whether it is sent, is not a visible change; the later rules sort it.
