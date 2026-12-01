@@ -5,8 +5,8 @@ monitoring. Use `git` and the forge skill of the PR's host, `gitlab` or
 `github`.
 
 - Work on the PR's actual source branch, distinct from its target. Preserve
-  unrelated uncommitted work. Never force-push. Merge the PR only as
-  `babysit-pipeline` describes for a 🟢 Green PR.
+  unrelated uncommitted work. Never force-push. Merge the PR only when the user
+  asks for it.
 - Split commits into coherent packets that can be reviewed and reverted
   independently. Group code, tests, generated files, and documentation for one
   behavior; split unrelated feedback. Explain materially necessary coupling.

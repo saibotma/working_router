@@ -3,7 +3,7 @@ version: 1
 sources:
   agent-stack:
     url: https://github.com/appelladev/agent-stack.git
-    commit: 93839d379844c88c7b4413e1dbd87fdf5308cfab
+    commit: b679e12b62747dd65d83e1c44635a4d9cd7d940b
     skills:
       address-pr-comments: []
       agent-tooling: []
@@ -89,10 +89,10 @@ skills:
     hash: sha256-0b11c6c59b47858a69b54fb81abaac90b58c553deaa4653961d557b8bbc8f972
   babysit-pipeline:
     source: agent-stack
-    hash: sha256-1657b91ebf394eeb0cde31c62f7a0a8ad610dc787dc7a10e3e66ff832784e2de
+    hash: sha256-e593328010c89fa8d12b2b18d0d7dd088e5ee381cefdcb87edefe2a89fc34ccd
   babysit-pr:
     source: agent-stack
-    hash: sha256-0a6746608a1c47739d6ff2754150503990580c8790196890382151e44992aceb
+    hash: sha256-369a4f688adb78591f3f63a5e8575ba4b6f2e7e94e3294befca32dabe8d56d0b
   change-risk:
     source: agent-stack
     hash: sha256-77419c22c31815d7744555eff182147bb816d79ad05fa992ae461ddccbe6bedd
@@ -137,19 +137,19 @@ skills:
     hash: sha256-2493b4e6c59fea5d0332c3790704e2b8e8060512a94fa3b3a212f9383f33ccda
   orchestration:
     source: agent-stack
-    hash: sha256-1a4eee2226c1d21dabfe408af0beb628770a68ae75547d9dd16b0e70b000bbb6
+    hash: sha256-7a7731fbd4705195b40fab7ce6dd1ed3084f449e3e1975739a8c734e3577f370
   pr-description:
     source: agent-stack
-    hash: sha256-7ea30bea08e299dd486cce5fa66b26f3a5fb0db3dc0f97ec798b04438e3a786e
+    hash: sha256-530969c4cbe3d969eb10bec8303b1d7d82b9581cb058bd06d49e20c81683e69d
   pr-monitoring:
     source: agent-stack
     hash: sha256-70444fa06940f81fe0fa251a9f29b63e4f532312c29c321e56ff8840d3940f24
   prepare-pr:
     source: agent-stack
-    hash: sha256-0ae4b7c8c91e5368177d4a1811878c3cde09bc8ed47ec0f3dd97816c3fb2f55b
+    hash: sha256-5bccd08fe6432494ce5c2e2a18184f2b5c0d7e4839f7406934185f27310dfea4
   review:
     source: agent-stack
-    hash: sha256-4b2169d3fe0884ef7285a3a0bdfbf9d206f9a74ad430f6323e35be08c35a3f0c
+    hash: sha256-644386f2cecb2ea7d5952b47d6a3cabf741533f003c50dfbc8e055e2ebf31606
   simulators:
     source: agent-stack
     hash: sha256-22ad6a28bdf7b7cd506c1486a295ed34db430f92cac7d139f0a81466898bc7ef

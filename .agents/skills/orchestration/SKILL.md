@@ -1,8 +1,9 @@
 ---
 name: orchestration
 description:
-  Use when orchestrating other agents, including delegating tasks, answering a
-  delegated agent's questions, and reporting delegated work to the user.
+  Use when orchestrating other agents, including delegating tasks to subagents
+  or other agents and choosing their models, answering a delegated agent's
+  questions, and reporting delegated work to the user.
 ---
 
 # Orchestration
@@ -37,3 +38,24 @@ that the skills require without anyone deciding to.
   such as from a Simlock pool. When its devices fail, ask the user instead of
   pointing it to a device that `simulators` would not let it choose itself, such
   as a local simulator.
+
+## Models
+
+Unless the user names a model or reasoning level, give a delegated agent the
+default of its provider:
+
+| Provider | `providerInstanceId` | Model             | Reasoning option          |
+| -------- | -------------------- | ----------------- | ------------------------- |
+| Claude   | `claudeAgent`        | `claude-opus-5-5` | `effort` `high`           |
+| Gemini   | `antigravity`        | `gemini-4-neon`   | `thought_level` `high`    |
+| OpenAI   | `codex`              | `gpt-6.1-sol`     | `reasoningEffort` `xhigh` |
+
+- Implement with Claude on `claude-opus-5-5`.
+- Fix performance problems and write copy and other texts with Gemini on
+  `gemini-4-neon` when `orchestrator_capabilities` lists it as available.
+  Otherwise use the implementation default, and tell the user.
+- Review with OpenAI on `gpt-6.1-sol`. The `review` skill sets the model of its
+  reviewers itself.
+- Use `claude-fable-5-2` with `effort` `high` only when the user names Fable.
+- Set the reasoning option in `target.options` every time, because a model's own
+  default can be lower.
