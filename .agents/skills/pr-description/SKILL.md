@@ -252,7 +252,7 @@ risk.
    Ask only about the decision that puts the change into that area, not about
    every choice the agent made along the way. For changed agent instructions,
    ask whether the rule is right, such as whether its conditions are enough
-   before an agent merges, never whether agents will follow it. Add no item for:
+   before an agent pushes, never whether agents will follow it. Add no item for:
    - details of an approach that a human settled, such as the syntax or error
      handling of a format the user approved;
    - choices whose wrong outcome is loud, such as an error or a failing test or

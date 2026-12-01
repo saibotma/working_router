@@ -7,8 +7,8 @@ description:
 
 # Prepare PR
 
-Prepare a PR and follow its CI to completion through `babysit-pipeline`, which
-merges a 🟢 Green PR. A human merges every other PR.
+Prepare a PR and follow its CI to completion through `babysit-pipeline`. A human
+merges every PR.
 
 1. Use `git` and the forge skill of the PR's host, `gitlab` or `github`. Inspect
    the request, working tree, branch, and any existing PR; establish the target
@@ -36,6 +36,6 @@ merges a 🟢 Green PR. A human merges every other PR.
    source-branch deletion as the forge skill's `Merge Options` describes, and
    preserve an existing PR's draft status.
 5. Invoke `babysit-pipeline` with the PR URL and review/validation evidence. It
-   merges a 🟢 Green PR or reports readiness when the current revision is green,
-   or keeps a CI-only monitor while pending. Return the PR URL and actual
-   status; pending is not ready.
+   reports readiness when the current revision is green, or keeps a CI-only
+   monitor while pending. Return the PR URL and actual status; pending is not
+   ready.

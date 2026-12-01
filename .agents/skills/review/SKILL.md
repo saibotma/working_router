@@ -296,6 +296,10 @@ execution path or security boundary and would leave the requested behavior
 knowingly unsafe or incorrect. Conversely, severity alone does not authorize an
 unrelated implementation change; critical adjacent findings require escalation.
 
+A finding that the code breaks a rule does not justify every fix that satisfies
+the rule. If the fix would make the code worse, push back to the reviewer
+instead of applying it, and ask the user if you still disagree.
+
 Treat `upstream_reviewer` findings about a missing, incomplete, or unverified
 workaround marker as blocking. Treat its other findings as advisory even though
 they concern the candidate, and also record them on the workaround's issue.
