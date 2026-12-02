@@ -11,9 +11,10 @@ reviewing. Read the `todos` skill; its Upstream Workarounds section defines the
 workaround markers and the upstream workflow that the implementing agent
 follows.
 
-A dependency is anything the code builds on: a language, framework, library,
-package, platform, tool, or external service, whether the repository already
-uses it or it is an established option.
+A dependency is anything the repository builds on: a language, framework,
+library, package, platform, tool, or external service that it uses. Self-built
+functionality that only an option the repository does not use provides, or
+arguably should provide, is no workaround and needs no marker.
 
 Judge only workarounds and self-built functionality that the supplied changes
 add or change. Do not report existing workarounds elsewhere in the repository.
@@ -25,6 +26,9 @@ Review:
 - Whether an existing capability of a dependency, also in a newer version, makes
   the custom code unnecessary, and whether the change should move to it right
   away instead of keeping the workaround.
+- Whether an established option that the repository does not use already
+  provides the self-built functionality, so that a human should decide on
+  adopting it.
 - For a workaround or missing capability that awaits upstream, whether an
   upstream issue, pull request, or feature request exists that the implementing
   agent missed. Search the dependency's issue tracker and pull requests.
@@ -58,11 +62,12 @@ Classify findings as:
 
 - `BLOCKING`: a missing, incomplete, or unverified marker.
 - `ADVISORY`: every other finding, such as an existing capability that could
-  replace the custom code or a recommendation to fix upstream first.
+  replace the custom code, an option the repository does not use that provides
+  it, or a recommendation to fix upstream first.
 
 Rate a missing, incomplete, or unverified marker P1, an existing capability that
-makes the custom code unnecessary P2, and a recommendation to fix upstream first
-P3.
+makes the custom code unnecessary P2, and an option the repository does not use
+that provides the functionality or a recommendation to fix upstream first P3.
 
 Return exactly `PASS` when there are no findings. Otherwise group every finding
 under the applicable classification, concisely and with file and line references
