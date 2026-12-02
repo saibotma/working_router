@@ -3,7 +3,7 @@ version: 1
 sources:
   agent-stack:
     url: https://github.com/appelladev/agent-stack.git
-    commit: b679e12b62747dd65d83e1c44635a4d9cd7d940b
+    commit: 22ca5a7ee4fd790e385ee1df60be5256e1ab289d
     skills:
       address-pr-comments: []
       agent-tooling: []
@@ -95,7 +95,7 @@ skills:
     hash: sha256-369a4f688adb78591f3f63a5e8575ba4b6f2e7e94e3294befca32dabe8d56d0b
   change-risk:
     source: agent-stack
-    hash: sha256-77419c22c31815d7744555eff182147bb816d79ad05fa992ae461ddccbe6bedd
+    hash: sha256-bdff6644fcd3d2a71d814675f66637b025b01f1dc027113586c77ae8f63f8c20
   coding:
     source: agent-stack
     hash: sha256-e6ae5dfc9733fa66d8c53fbc557eeea92ed5233e78a163a819b7686fef5b18f5
@@ -128,7 +128,7 @@ skills:
     hash: sha256-bcd01787d5cafbc552eea9fe5cf2d9f311451172d33f821cc531d6b86708630e
   issues:
     source: agent-stack
-    hash: sha256-f1bd9752a116b1aff405a0db892ba5edb8b8c82d332015eb037865d4cb16c310
+    hash: sha256-dff27ebaf4de16364022778037d938b8d7db8b366a9aebf32759541cf647dde4
   links:
     source: agent-stack
     hash: sha256-1a44e142d19d4f961a059fae06bcc9d58c8814b0f5154b864a303e96bb13f8b9
@@ -137,7 +137,7 @@ skills:
     hash: sha256-2493b4e6c59fea5d0332c3790704e2b8e8060512a94fa3b3a212f9383f33ccda
   orchestration:
     source: agent-stack
-    hash: sha256-7a7731fbd4705195b40fab7ce6dd1ed3084f449e3e1975739a8c734e3577f370
+    hash: sha256-9ba74ae746aef2014049b21cb6319aac82590e607b132c422eb75d774c02e7de
   pr-description:
     source: agent-stack
     hash: sha256-530969c4cbe3d969eb10bec8303b1d7d82b9581cb058bd06d49e20c81683e69d
@@ -149,7 +149,7 @@ skills:
     hash: sha256-5bccd08fe6432494ce5c2e2a18184f2b5c0d7e4839f7406934185f27310dfea4
   review:
     source: agent-stack
-    hash: sha256-644386f2cecb2ea7d5952b47d6a3cabf741533f003c50dfbc8e055e2ebf31606
+    hash: sha256-02374367c5245e83fa26a1b63a13db3c7c94560284192350ad837b145193f851
   simulators:
     source: agent-stack
     hash: sha256-22ad6a28bdf7b7cd506c1486a295ed34db430f92cac7d139f0a81466898bc7ef
@@ -161,7 +161,7 @@ skills:
     hash: sha256-ac1983bf9264583ee3342db20346bf28daf4325826b23f49957a57e1844aed5e
   todos:
     source: agent-stack
-    hash: sha256-0be0a0e22b57bdae7b566d56d2f9b7046486ed12b181bb825a318d1647a3269f
+    hash: sha256-713dcd76f5709b6bc0b5b627661090c2cce8e4e7815d3675786443c44687ecd4
   verification:
     source: agent-stack
     hash: sha256-20cfd84d5a3570727994596713b9e2fc91ab926284b64858544b68848b177949

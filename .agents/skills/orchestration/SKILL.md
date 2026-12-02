@@ -28,6 +28,11 @@ apart:
 A delegated agent follows its brief over its skills, so a brief can drop steps
 that the skills require without anyone deciding to.
 
+- Require in a brief only what the user decided or what the task's skills
+  require. Mark your own ideas as suggestions that the delegated agent may
+  decide otherwise, such as "Orchestrator suggestion, not the user's". When you
+  write the issue that the delegated agent implements, follow `issues`, and do
+  not present the issue as the user's decisions unless the user approved it.
 - Do not narrow in a brief what a task needs before it counts as done, such as
   by listing only tests and a green pipeline. Name the skills that define done
   instead, such as `prepare-pr` and `verification`.

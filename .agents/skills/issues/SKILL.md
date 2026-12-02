@@ -1,8 +1,9 @@
 ---
 name: issues
 description:
-  Use when planning, creating, or changing issues in the repository's issue
-  tracker, including planning an issue with the user before implementing it.
+  Use before creating an issue or writing or changing an issue's description in
+  any issue tracker, including follow-up issues and issues for another agent to
+  implement, and when planning an issue with the user.
 ---
 
 # Issues
@@ -22,8 +23,15 @@ details, and secrets.
 The issue description is the approved intent of the work. After implementation,
 the `review` skill's intent reviewer checks the changes against the issue alone,
 without the planning conversation. Anything agreed only in the conversation is
-therefore treated as unplanned.
+therefore treated as unplanned. The implementing agent and reviewers cannot tell
+what you wrote from what the user said, so they treat every requirement in the
+issue as the user's.
 
+- Write into an issue only what the user asked for, decided, or agreed to with
+  you, unless the user asks you to fill in details. This also holds for an issue
+  you create without planning it with the user, such as a follow-up from other
+  work or an issue for another agent to implement. Leave everything else out:
+  the implementing agent decides it and lists its decisions in the PR.
 - While planning with the user, edit the existing issue's description directly
   as the plan changes. Preserve the original request or problem statement.
   Create an issue only when none exists and the user wants one.
@@ -33,13 +41,12 @@ therefore treated as unplanned.
 - Describe:
   - **Context:** the problem and why it matters.
   - **Scope** and **non-goals**.
-  - **Decisions:** everything the user explicitly decided, and every decision in
-    the `Contracts` and `Sensitive changes` areas of the `change-risk` skill, as
-    precisely as the discussion established it.
-  - **Acceptance criteria:** observable behavior that can be checked against the
-    changes.
-  - **Open decisions:** points the implementing agent must not decide alone,
-    including decisions in those areas that the discussion left open.
+  - **Decisions:** what the user decided, only as precisely as the user stated
+    it. A question the user asked is not a decision.
+  - **Acceptance criteria:** observable behavior that the user's request and
+    decisions call for, which can be checked against the changes.
+  - **Open decisions:** points the user wants to decide later, such as after the
+    implementing agent reports what it found.
 - Leave out other implementation details, such as files, classes, components, or
   which tests to write; the implementing agent decides those. Name a test only
   when it is part of the agreed intent, such as a regression to pin or an issue

@@ -2,7 +2,7 @@
 name: change-risk
 description:
   Use when judging which changes need a human decision or review, such as
-  planning an issue's decisions or sorting a PR's review items.
+  sorting a PR's review items.
 ---
 
 # Change Risk

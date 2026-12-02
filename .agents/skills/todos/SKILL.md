@@ -10,11 +10,18 @@ description: Use this skill when adding, updating, or deleting todos.
 
 A workaround is code that avoids a bug or gap in a dependency, or that builds
 functionality a dependency already provides or arguably should provide. A
-dependency is anything the code builds on: a language, framework, library,
-package, platform, tool, or external service, whether the repository already
-uses it or it is an established option. Every dependency override is a
-workaround too, and so are git dependencies, version pins, and patched or
-vendored copies of a dependency that serve such a purpose.
+dependency is anything the repository builds on: a language, framework, library,
+package, platform, tool, or external service that it uses. Every dependency
+override is a workaround too, and so are git dependencies, version pins, and
+patched or vendored copies of a dependency that serve such a purpose.
+
+Functionality is no workaround just because a library or other option that the
+repository does not use provides it, or arguably should. Before building it
+yourself, check whether an established option provides it. When one does,
+propose adopting it; adopting a library or technology the repository does not
+use yet is a decision for a human, as `change-risk` describes. Do not open an
+issue, draft an upstream issue, or add a marker for an option the repository
+does not use.
 
 Workarounds tend to stay long after upstream fixed the cause, so route them to
 an upstream fix, or to the dependency's capability once it exists. Before

@@ -102,11 +102,11 @@ judge meets, as [Review Passes](#review-passes) describes:
 - Run `intent_reviewer` when the candidate implements an issue.
 - Run `upstream_reviewer` when the candidate adds or changes dependency
   overrides, git dependencies, version pins, or patched or vendored code; adds
-  code that works around behavior of a dependency; or implements functionality
-  that a dependency already provides or arguably should provide. A dependency is
-  anything the code builds on: a language, framework, library, package,
-  platform, tool, or external service, whether the repository already uses it or
-  it is an established option.
+  code that works around behavior of a dependency; implements functionality that
+  a dependency already provides or arguably should provide; or implements
+  functionality that an established option the repository does not use already
+  provides. A dependency is anything the repository builds on: a language,
+  framework, library, package, platform, tool, or external service that it uses.
 - Run every project reviewer whose trigger applies. Projects list their own
   conditional reviewers in a table under `Project reviewers` in this skill's
   extension, each with a name, a definition file, and a trigger, for concerns
@@ -302,7 +302,9 @@ instead of applying it, and ask the user if you still disagree.
 
 Treat `upstream_reviewer` findings about a missing, incomplete, or unverified
 workaround marker as blocking. Treat its other findings as advisory even though
-they concern the candidate, and also record them on the workaround's issue.
+they concern the candidate. Also record those about a workaround on the
+workaround's issue. Report an option the repository does not use that provides
+the functionality to the user as a decision on adopting it, without an issue.
 
 Only blocking findings enter the automatic fix loop. An advisory-only reviewer
 result counts as passed for the candidate, but its advisories must remain in the
