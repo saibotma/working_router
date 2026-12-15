@@ -791,6 +791,10 @@ is still speculative and can allow, block, or redirect matched and unmatched
 targets. Redirected targets run through the resolver again with
 `RouteTransitionTrigger.redirect`.
 
+The resolver must not start a navigation itself. Calling `routeTo`, another
+route method, or `refresh()` while it runs fails an assertion; return a
+`RedirectTransition` instead.
+
 A redirect can carry a `cause` that explains why the resolver redirected.
 working_router never interprets it. The cause is not part of the route data or
 the URI, it is not delivered to the target page, and it is lost on a reload.
@@ -854,6 +858,19 @@ current configuration as an X-to-X transition, preserving hidden path and query
 state. If it remains valid, the attempt is a no-op. If the resolver redirects
 it with `RouteTransitionPolicy.mandatory`, the router must leave the current
 route and does not consult its leave guards.
+
+`revalidate()` works like marking something as needing a rebuild, so it is safe
+to call from a listener of the state that the resolver reads. Reading that
+state in the resolver can notify such a listener synchronously, while the
+resolver runs. The router then defers the revalidation instead of interrupting
+the resolving attempt, and runs it once that attempt has settled: when it has
+committed, completed unchanged, or been blocked, or, when it waits for
+`canLeave` guards, once a guard has declined it, it has committed, or a newer
+navigation has superseded it. Several calls during one resolution run as one
+revalidation. A revalidation that keeps the
+current route, or that the resolver blocks, does not supersede an attempt that
+waits for a `canLeave` guard, such as an unsaved-changes confirmation. Only a
+revalidation that redirects away from the current route supersedes it.
 
 `router.refresh()` also revalidates the current route, but against a rebuilt
 route-node tree and always with `RouteTransitionPolicy.mandatory`. The rebuilt

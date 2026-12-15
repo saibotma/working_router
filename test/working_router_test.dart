@@ -1206,7 +1206,29 @@ void main() {
     );
   });
 
+  group('routeTo', () {
+    testWidgets(
+      'throws AssertionError when called while the resolver runs',
+      (tester) => _expectNavigationFromResolverFails(
+        tester,
+        from: Uri(path: '/a/b'),
+        navigate: (router) => router.routeTo(
+          StaticRouteTarget(Uri(path: '/a')),
+        ),
+      ),
+    );
+  });
+
   group('routeToStatic', () {
+    testWidgets(
+      'throws AssertionError when called while the resolver runs',
+      (tester) => _expectNavigationFromResolverFails(
+        tester,
+        from: Uri(path: '/a/b'),
+        navigate: (router) => router.routeToStatic(Uri(path: '/a')),
+      ),
+    );
+
     testWidgets('adds a history entry for a programmatic redirect', (
       tester,
     ) async {
@@ -5697,6 +5719,25 @@ void main() {
 
   group('refresh', () {
     testWidgets(
+      'throws AssertionError when called while the resolver runs',
+      (tester) => _expectNavigationFromResolverFails(
+        tester,
+        from: Uri(path: '/a/b'),
+        navigate: (router) => router.refresh(),
+      ),
+    );
+
+    testWidgets(
+      'throws AssertionError when called while the resolver resolves the '
+      'first route',
+      (tester) => _expectNavigationFromResolverFails(
+        tester,
+        from: null,
+        navigate: (router) => router.refresh(),
+      ),
+    );
+
+    testWidgets(
       'replaces the history entry when the resolver redirects the refreshed '
       'route',
       (tester) => _expectRevalidationRedirectReplacesHistoryEntry(
@@ -5976,7 +6017,600 @@ void main() {
         expect(afterLeaveCalls, 0);
       },
     );
+
+    testWidgets(
+      'commits the resolving navigation and then revalidates its route when '
+      'called while the resolver runs',
+      (tester) async {
+        var notifyDuringResolve = false;
+        final requests = <TransitionRequest>[];
+        final completed = <RouteTransition>[];
+        late final WorkingRouter router;
+        router = _buildRouter(
+          resolveTransition: (_, request) {
+            requests.add(request);
+            if (notifyDuringResolve) {
+              notifyDuringResolve = false;
+              router.revalidate();
+            }
+            return const AllowTransition();
+          },
+          onTransitionCompleted: (_, transition) => completed.add(transition),
+        );
+
+        await _pumpRouterApp(tester, router);
+        router.routeToStatic(Uri(path: '/a'));
+        await tester.pumpAndSettle();
+        requests.clear();
+        completed.clear();
+
+        notifyDuringResolve = true;
+        router.routeToStatic(Uri(path: '/c'));
+        await tester.pumpAndSettle();
+
+        expect(router.nullableData?.uri.path, '/c');
+        expect(requests.map((it) => (it.trigger, it.from?.uri, it.to.uri)), [
+          (
+            RouteTransitionTrigger.programmatic,
+            Uri(path: '/a'),
+            Uri(path: '/c'),
+          ),
+          (
+            RouteTransitionTrigger.revalidation,
+            Uri(path: '/c'),
+            Uri(path: '/c'),
+          ),
+        ]);
+        expect(completed.map((it) => (it.trigger, it.changed)), [
+          (RouteTransitionTrigger.programmatic, true),
+          (RouteTransitionTrigger.revalidation, false),
+        ]);
+      },
+    );
+
+    testWidgets(
+      'commits the first navigation when called while the resolver resolves '
+      'it',
+      (tester) async {
+        var notifyDuringResolve = true;
+        late final WorkingRouter router;
+        router = _buildRouter(
+          resolveTransition: (_, _) {
+            if (notifyDuringResolve) {
+              notifyDuringResolve = false;
+              router.revalidate();
+            }
+            return const AllowTransition();
+          },
+        );
+
+        router.routeToStatic(Uri(path: '/c'));
+        await tester.pump();
+
+        expect(router.nullableData?.uri.path, '/c');
+      },
+    );
+
+    testWidgets(
+      'revalidates the current route when called while the resolver blocks '
+      'a navigation',
+      (tester) async {
+        var routeIsInvalid = false;
+        late final WorkingRouter router;
+        router = _buildRouter(
+          resolveTransition: (_, request) {
+            if (request.to.uri.path == '/c') {
+              // Reading the changed state notifies its listener.
+              routeIsInvalid = true;
+              router.revalidate();
+              return const BlockTransition();
+            }
+            if (routeIsInvalid &&
+                request.trigger == RouteTransitionTrigger.revalidation) {
+              return RedirectTransition.toUri(Uri(path: '/'));
+            }
+            return const AllowTransition();
+          },
+        );
+
+        await _pumpRouterApp(tester, router);
+        router.routeToStatic(Uri(path: '/a'));
+        await tester.pumpAndSettle();
+
+        router.routeToStatic(Uri(path: '/c'));
+        await tester.pumpAndSettle();
+
+        expect(router.nullableData?.uri.path, '/');
+      },
+    );
+
+    testWidgets(
+      'commits a navigation waiting for canLeave and then revalidates its '
+      'route when called while the resolver resolves it',
+      (tester) async {
+        final leave = Completer<bool>();
+        var routeIsInvalid = false;
+        final revalidations = <TransitionRequest>[];
+        late final WorkingRouter router;
+        router = _buildRouter(
+          resolveTransition: (_, request) {
+            if (request.trigger == RouteTransitionTrigger.revalidation) {
+              revalidations.add(request);
+              if (routeIsInvalid && request.to.uri.path == '/a/b') {
+                return RedirectTransition.toUri(
+                  Uri(path: '/'),
+                  policy: .mandatory,
+                );
+              }
+            }
+            if (request.to.uri.path == '/c' && !routeIsInvalid) {
+              // Reading the changed state notifies its listener.
+              routeIsInvalid = true;
+              router.revalidate();
+            }
+            return const AllowTransition();
+          },
+          canLeave: () => leave.future,
+        );
+
+        await _pumpRouterApp(tester, router);
+        router.routeToStatic(Uri(path: '/a/b'));
+        await tester.pumpAndSettle();
+
+        router.routeToStatic(Uri(path: '/c'));
+        await tester.pump();
+
+        expect(revalidations, isEmpty);
+        expect(router.nullableData?.uri.path, '/a/b');
+
+        leave.complete(true);
+        await tester.pumpAndSettle();
+
+        expect(router.nullableData?.uri.path, '/c');
+        expect(revalidations.single.to.uri.path, '/c');
+      },
+    );
+
+    testWidgets(
+      'revalidates the current route after canLeave declines a navigation '
+      'when called while the resolver resolves it',
+      (tester) async {
+        final leave = Completer<bool>();
+        var routeIsInvalid = false;
+        late final WorkingRouter router;
+        router = _buildRouter(
+          resolveTransition: (_, request) {
+            if (request.trigger == RouteTransitionTrigger.revalidation &&
+                routeIsInvalid &&
+                request.to.uri.path == '/a/b') {
+              return RedirectTransition.toUri(
+                Uri(path: '/'),
+                policy: .mandatory,
+              );
+            }
+            if (request.to.uri.path == '/c' && !routeIsInvalid) {
+              // Reading the changed state notifies its listener.
+              routeIsInvalid = true;
+              router.revalidate();
+            }
+            return const AllowTransition();
+          },
+          canLeave: () => leave.future,
+        );
+
+        await _pumpRouterApp(tester, router);
+        router.routeToStatic(Uri(path: '/a/b'));
+        await tester.pumpAndSettle();
+
+        router.routeToStatic(Uri(path: '/c'));
+        await tester.pump();
+        expect(router.nullableData?.uri.path, '/a/b');
+
+        leave.complete(false);
+        await tester.pumpAndSettle();
+
+        expect(router.nullableData?.uri.path, '/');
+      },
+    );
+
+    testWidgets(
+      'revalidates after a newer navigation supersedes a navigation waiting '
+      'for canLeave when called while the resolver resolves the superseded '
+      'one',
+      (tester) async {
+        final leave = Completer<bool>();
+        var notifyDuringResolve = false;
+        final standardRevalidations = <TransitionRequest>[];
+        late final WorkingRouter router;
+        router = _buildRouter(
+          resolveTransition: (_, request) {
+            if (request.trigger == RouteTransitionTrigger.revalidation &&
+                request.policy == RouteTransitionPolicy.standard) {
+              standardRevalidations.add(request);
+            }
+            if (notifyDuringResolve) {
+              notifyDuringResolve = false;
+              router.revalidate();
+            }
+            return const AllowTransition();
+          },
+          canLeave: () => leave.future,
+        );
+
+        await _pumpRouterApp(tester, router);
+        router.routeToStatic(Uri(path: '/a/b'));
+        await tester.pumpAndSettle();
+
+        notifyDuringResolve = true;
+        router.routeToStatic(Uri(path: '/c'));
+        await tester.pump();
+        expect(standardRevalidations, isEmpty);
+
+        // A mandatory refresh commits without asking canLeave.
+        router.refresh();
+        await tester.pumpAndSettle();
+
+        expect(standardRevalidations.single.to.uri.path, '/a/b');
+
+        leave.complete(true);
+        await tester.pumpAndSettle();
+        expect(router.nullableData?.uri.path, '/a/b');
+      },
+    );
+
+    testWidgets(
+      'revalidates the current route when called while the resolver resolves '
+      'an unchanged navigation',
+      (tester) async {
+        var notifyDuringResolve = false;
+        final requests = <TransitionRequest>[];
+        late final WorkingRouter router;
+        router = _buildRouter(
+          resolveTransition: (_, request) {
+            requests.add(request);
+            if (notifyDuringResolve) {
+              notifyDuringResolve = false;
+              router.revalidate();
+            }
+            return const AllowTransition();
+          },
+        );
+
+        await _pumpRouterApp(tester, router);
+        router.routeToStatic(Uri(path: '/a'));
+        await tester.pumpAndSettle();
+        requests.clear();
+
+        notifyDuringResolve = true;
+        router.routeToStatic(Uri(path: '/a'));
+        await tester.pumpAndSettle();
+
+        expect(requests.map((it) => (it.trigger, it.to.uri.path)), [
+          (RouteTransitionTrigger.programmatic, '/a'),
+          (RouteTransitionTrigger.revalidation, '/a'),
+        ]);
+      },
+    );
+
+    testWidgets(
+      'revalidates the current route when called while the resolver resolves '
+      'a navigation that throws',
+      (tester) async {
+        final standardRevalidations = <TransitionRequest>[];
+        late final WorkingRouter router;
+        router = _buildRouter(
+          resolveTransition: (_, request) {
+            if (request.trigger != RouteTransitionTrigger.revalidation) {
+              return const AllowTransition();
+            }
+            if (request.policy == RouteTransitionPolicy.mandatory) {
+              // A refresh; blocking it throws a StateError.
+              router.revalidate();
+              return const BlockTransition();
+            }
+            standardRevalidations.add(request);
+            return const AllowTransition();
+          },
+        );
+
+        await _pumpRouterApp(tester, router);
+        router.routeToStatic(Uri(path: '/a'));
+        await tester.pumpAndSettle();
+
+        expect(router.refresh, throwsStateError);
+        await tester.pumpAndSettle();
+
+        expect(standardRevalidations.single.to.uri.path, '/a');
+      },
+    );
+
+    testWidgets(
+      'waits for the current navigation when an older navigation waiting for '
+      'canLeave settles after being superseded',
+      (tester) async {
+        final firstLeave = Completer<bool>();
+        final secondLeave = Completer<bool>();
+        var canLeaveCalls = 0;
+        var notifyDuringResolve = false;
+        final revalidations = <TransitionRequest>[];
+        late final WorkingRouter router;
+        router = _buildRouter(
+          resolveTransition: (_, request) {
+            if (request.trigger == RouteTransitionTrigger.revalidation) {
+              revalidations.add(request);
+            }
+            if (notifyDuringResolve) {
+              notifyDuringResolve = false;
+              router.revalidate();
+            }
+            return const AllowTransition();
+          },
+          canLeave: () {
+            canLeaveCalls += 1;
+            return canLeaveCalls == 1 ? firstLeave.future : secondLeave.future;
+          },
+        );
+
+        await _pumpRouterApp(tester, router);
+        router.routeToStatic(Uri(path: '/a/b'));
+        await tester.pumpAndSettle();
+
+        notifyDuringResolve = true;
+        router.routeToStatic(Uri(path: '/c'));
+        await tester.pump();
+        router.routeToStatic(Uri(path: '/a'));
+        await tester.pump();
+
+        firstLeave.complete(true);
+        await tester.pumpAndSettle();
+
+        expect(revalidations, isEmpty);
+        expect(router.nullableData?.uri.path, '/a/b');
+
+        secondLeave.complete(true);
+        await tester.pumpAndSettle();
+
+        expect(router.nullableData?.uri.path, '/a');
+        expect(revalidations.single.to.uri.path, '/a');
+      },
+    );
+
+    testWidgets(
+      'revalidates the current route after canLeave fails for a navigation '
+      'when called while the resolver resolves it',
+      (tester) async {
+        final leave = Completer<bool>();
+        var notifyDuringResolve = false;
+        final revalidations = <TransitionRequest>[];
+        final reportedContexts = <String>[];
+        late final WorkingRouter router;
+        router = _buildRouter(
+          resolveTransition: (_, request) {
+            if (request.trigger == RouteTransitionTrigger.revalidation) {
+              revalidations.add(request);
+            }
+            if (notifyDuringResolve) {
+              notifyDuringResolve = false;
+              router.revalidate();
+            }
+            return const AllowTransition();
+          },
+          canLeave: () => leave.future,
+        );
+
+        await _pumpRouterApp(tester, router);
+        router.routeToStatic(Uri(path: '/a/b'));
+        await tester.pumpAndSettle();
+
+        final previousOnError = FlutterError.onError;
+        FlutterError.onError = (details) {
+          reportedContexts.add(details.context.toString());
+        };
+        notifyDuringResolve = true;
+        router.routeToStatic(Uri(path: '/c'));
+        await tester.pump();
+        leave.completeError(Exception('canLeave failed'));
+        await tester.pumpAndSettle();
+
+        // flutter_test requires the original handler before any expect.
+        FlutterError.onError = previousOnError;
+        expect(reportedContexts, [contains('LocationObserver.canLeave')]);
+        expect(router.nullableData?.uri.path, '/a/b');
+        expect(revalidations.single.to.uri.path, '/a/b');
+      },
+    );
+
+    testWidgets(
+      'revalidates once when called several times while the resolver runs',
+      (tester) async {
+        var notifyDuringResolve = false;
+        final revalidations = <TransitionRequest>[];
+        late final WorkingRouter router;
+        router = _buildRouter(
+          resolveTransition: (_, request) {
+            if (request.trigger == RouteTransitionTrigger.revalidation) {
+              revalidations.add(request);
+            }
+            if (notifyDuringResolve) {
+              notifyDuringResolve = false;
+              router.revalidate();
+              router.revalidate();
+            }
+            return const AllowTransition();
+          },
+        );
+
+        await _pumpRouterApp(tester, router);
+        router.routeToStatic(Uri(path: '/a'));
+        await tester.pumpAndSettle();
+
+        notifyDuringResolve = true;
+        router.routeToStatic(Uri(path: '/c'));
+        await tester.pumpAndSettle();
+
+        expect(router.nullableData?.uri.path, '/c');
+        expect(revalidations.single.to.uri.path, '/c');
+      },
+    );
+
+    testWidgets(
+      'keeps a navigation waiting for canLeave when the current route stays '
+      'valid',
+      (tester) async {
+        final leave = Completer<bool>();
+        final router = _buildRouter(canLeave: () => leave.future);
+
+        await _pumpRouterApp(tester, router);
+        router.routeToStatic(Uri(path: '/a/b'));
+        await tester.pumpAndSettle();
+
+        router.routeToStatic(Uri(path: '/a'));
+        await tester.pump();
+        router.revalidate();
+        leave.complete(true);
+        await tester.pumpAndSettle();
+
+        expect(router.nullableData?.uri.path, '/a');
+      },
+    );
+
+    testWidgets(
+      'keeps a navigation waiting for canLeave when the resolver blocks the '
+      'revalidation',
+      (tester) async {
+        final leave = Completer<bool>();
+        final router = _buildRouter(
+          resolveTransition: (_, request) {
+            if (request.trigger == RouteTransitionTrigger.revalidation) {
+              return const BlockTransition();
+            }
+            return const AllowTransition();
+          },
+          canLeave: () => leave.future,
+        );
+
+        await _pumpRouterApp(tester, router);
+        router.routeToStatic(Uri(path: '/a/b'));
+        await tester.pumpAndSettle();
+
+        router.routeToStatic(Uri(path: '/a'));
+        await tester.pump();
+        router.revalidate();
+        leave.complete(true);
+        await tester.pumpAndSettle();
+
+        expect(router.nullableData?.uri.path, '/a');
+      },
+    );
+
+    testWidgets(
+      'does not call the resolver before the router has a current route',
+      (tester) async {
+        var resolverCalls = 0;
+        final router = _buildRouter(
+          resolveTransition: (_, _) {
+            resolverCalls += 1;
+            return const AllowTransition();
+          },
+        );
+
+        router.revalidate();
+        await tester.pump();
+
+        expect(resolverCalls, 0);
+        expect(router.nullableData, isNull);
+      },
+    );
   });
+
+  group('routeBack', () {
+    testWidgets(
+      'throws AssertionError when called while the resolver runs',
+      (tester) => _expectNavigationFromResolverFails(
+        tester,
+        from: Uri(path: '/a/b'),
+        navigate: (router) => router.routeBack(),
+      ),
+    );
+
+    testWidgets(
+      'throws AssertionError when called while the resolver runs and there '
+      'is nothing to route back to',
+      (tester) => _expectNavigationFromResolverFails(
+        tester,
+        from: Uri(path: '/'),
+        navigate: (router) => router.routeBack(),
+      ),
+    );
+  });
+
+  group('routeBackInNavigator', () {
+    testWidgets(
+      'throws AssertionError when called while the resolver runs',
+      (tester) => _expectNavigationFromResolverFails(
+        tester,
+        from: Uri(path: '/a/b'),
+        navigate: (router) => router.routeBackInNavigator(router.rootRouterKey),
+      ),
+    );
+
+    testWidgets(
+      'throws AssertionError when called while the resolver resolves the '
+      'first route',
+      (tester) => _expectNavigationFromResolverFails(
+        tester,
+        from: null,
+        navigate: (router) => router.routeBackInNavigator(router.rootRouterKey),
+      ),
+    );
+  });
+}
+
+/// Expects that [navigate] fails an assertion when the resolver calls it
+/// while it resolves a navigation from [from] to `/c`, and that the router
+/// stays usable afterwards.
+///
+/// When [from] is null, the router has no current route yet.
+Future<void> _expectNavigationFromResolverFails(
+  WidgetTester tester, {
+  required Uri? from,
+  required void Function(WorkingRouter router) navigate,
+}) async {
+  var navigateFromResolver = false;
+  late final WorkingRouter router;
+  router = _buildRouter(
+    resolveTransition: (_, request) {
+      if (navigateFromResolver && request.to.uri.path == '/c') {
+        navigate(router);
+      }
+      return const AllowTransition();
+    },
+  );
+
+  if (from != null) {
+    await _pumpRouterApp(tester, router);
+    router.routeToStatic(from);
+    await tester.pumpAndSettle();
+  }
+
+  navigateFromResolver = true;
+  expect(
+    () => router.routeToStatic(Uri(path: '/c')),
+    throwsA(
+      isA<AssertionError>().having(
+        (error) => error.message,
+        'message',
+        contains('was called while the transition resolver was running'),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  expect(router.nullableData?.uri, from);
+
+  navigateFromResolver = false;
+  router.routeToStatic(Uri(path: '/c'));
+  await tester.pumpAndSettle();
+  expect(router.nullableData?.uri.path, '/c');
 }
 
 TransitionDecision _redirectAToC(WorkingRouter _, TransitionRequest request) {
