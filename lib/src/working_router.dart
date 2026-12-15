@@ -79,6 +79,13 @@ class WorkingRouter extends ChangeNotifier
   /// settles, so that the revalidation cannot supersede it.
   int? _guardedRoutingVersion;
 
+  /// Whether a navigation started while the transition resolver runs fails
+  /// an assertion.
+  ///
+  /// Tests turn it off to exercise release builds, which have no assertions.
+  @visibleForTesting
+  bool debugAssertNoNavigationWhileResolving = true;
+
   /// Whether the next route information report replaces the current browser
   /// history entry instead of adding one.
   ///
@@ -589,9 +596,11 @@ class WorkingRouter extends ChangeNotifier
     // that waits for its leave guards. Other attempts express a newer
     // navigation intent and supersede it even when they change nothing.
     final isRevalidation = trigger == RouteTransitionTrigger.revalidation;
-    if (!isRevalidation) {
-      ++_routingVersion;
-    }
+    // Captured before resolving, so that a navigation started from the
+    // resolver, which only release builds allow, supersedes this attempt.
+    final versionBeforeResolving = isRevalidation
+        ? _routingVersion
+        : ++_routingVersion;
     final oldData = nullableData;
 
     final resolvedTransition = _resolveTransitionGuarded(
@@ -629,10 +638,10 @@ class WorkingRouter extends ChangeNotifier
       _notifyTransitionCompleted(transition);
       return;
     }
-    if (isRevalidation) {
-      ++_routingVersion;
-    }
-    final myVersion = _routingVersion;
+    final myVersion =
+        isRevalidation && _routingVersion == versionBeforeResolving
+        ? ++_routingVersion
+        : versionBeforeResolving;
 
     final leavingObservers = _snapshotLeavingObservers(
       oldLocations: oldData?.routeNodes.locations,
@@ -713,7 +722,7 @@ class WorkingRouter extends ChangeNotifier
 
   void _debugAssertNotResolvingTransition(String method) {
     assert(
-      !_isResolvingTransition,
+      !debugAssertNoNavigationWhileResolving || !_isResolvingTransition,
       'WorkingRouter: $method was called while the transition resolver was '
       'running. resolveTransition must not start a navigation; return a '
       'RedirectTransition instead. To recheck the current route after state '

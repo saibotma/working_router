@@ -1217,6 +1217,34 @@ void main() {
         ),
       ),
     );
+
+    testWidgets(
+      'supersedes the navigation being resolved when called while the '
+      'resolver runs without assertions',
+      (tester) async {
+        var navigateFromResolver = false;
+        late final WorkingRouter router;
+        router = _buildRouter(
+          resolveTransition: (_, request) {
+            if (navigateFromResolver && request.to.uri.path == '/c') {
+              navigateFromResolver = false;
+              router.routeTo(StaticRouteTarget(Uri(path: '/a')));
+            }
+            return const AllowTransition();
+          },
+        )..debugAssertNoNavigationWhileResolving = false;
+
+        await _pumpRouterApp(tester, router);
+        router.routeToStatic(Uri(path: '/a/b'));
+        await tester.pumpAndSettle();
+
+        navigateFromResolver = true;
+        router.routeToStatic(Uri(path: '/c'));
+        await tester.pumpAndSettle();
+
+        expect(router.nullableData?.uri.path, '/a');
+      },
+    );
   });
 
   group('routeToStatic', () {
@@ -6417,6 +6445,39 @@ void main() {
         expect(reportedContexts, [contains('LocationObserver.canLeave')]);
         expect(router.nullableData?.uri.path, '/a/b');
         expect(revalidations.single.to.uri.path, '/a/b');
+      },
+    );
+
+    testWidgets(
+      'is superseded by a navigation that the resolver starts without '
+      'assertions while it revalidates',
+      (tester) async {
+        var navigateFromResolver = false;
+        late final WorkingRouter router;
+        router = _buildRouter(
+          resolveTransition: (_, request) {
+            if (navigateFromResolver &&
+                request.trigger == RouteTransitionTrigger.revalidation) {
+              navigateFromResolver = false;
+              router.routeToStatic(Uri(path: '/a'));
+              return RedirectTransition.toUri(
+                Uri(path: '/c'),
+                policy: .mandatory,
+              );
+            }
+            return const AllowTransition();
+          },
+        )..debugAssertNoNavigationWhileResolving = false;
+
+        await _pumpRouterApp(tester, router);
+        router.routeToStatic(Uri(path: '/a/b'));
+        await tester.pumpAndSettle();
+
+        navigateFromResolver = true;
+        router.revalidate();
+        await tester.pumpAndSettle();
+
+        expect(router.nullableData?.uri.path, '/a');
       },
     );
 
