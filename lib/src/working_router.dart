@@ -60,6 +60,32 @@ class WorkingRouter extends ChangeNotifier
   /// are discarded.
   int _routingVersion = 0;
 
+  /// Whether [_resolveTransition] is running.
+  ///
+  /// The transition resolver must not start a navigation, but reading
+  /// application state there can synchronously notify a listener that calls
+  /// [revalidate]. Such a revalidation is deferred until the resolving
+  /// attempt has settled, see [_needsRevalidation].
+  bool _isResolvingTransition = false;
+
+  /// Whether [revalidate] was called while a transition was resolving and
+  /// still has to run.
+  bool _needsRevalidation = false;
+
+  /// The routing version of the attempt that waits for a
+  /// [LocationObserver.canLeave] guard.
+  ///
+  /// While that attempt is current, a deferred revalidation waits until it
+  /// settles, so that the revalidation cannot supersede it.
+  int? _guardedRoutingVersion;
+
+  /// Whether a navigation started while the transition resolver runs fails
+  /// an assertion.
+  ///
+  /// Tests turn it off to exercise release builds, which have no assertions.
+  @visibleForTesting
+  bool debugAssertNoNavigationWhileResolving = true;
+
   /// Whether the next route information report replaces the current browser
   /// history entry instead of adding one.
   ///
@@ -195,7 +221,11 @@ class WorkingRouter extends ChangeNotifier
   /// must not remove locations that hold state. Keep the type, `id`, and
   /// `localId` of such locations stable across layouts so that they survive
   /// the refresh.
+  ///
+  /// Like the other navigation methods, [refresh] must not be called while
+  /// the transition resolver runs, see [TransitionResolver].
   void refresh() {
+    _debugAssertNotResolvingTransition('refresh()');
     final routeNodeTree = _buildRouteNodeTree();
     final currentData = nullableData;
     if (currentData == null) {
@@ -222,10 +252,32 @@ class WorkingRouter extends ChangeNotifier
   ///
   /// The complete current route configuration is retained, including hidden
   /// path segments and query parameters.
+  ///
+  /// Call it whenever state that the transition resolver reads has changed,
+  /// like marking something as needing a rebuild. When no transition is
+  /// resolving, it revalidates synchronously. When the transition resolver
+  /// is running, for example because reading state in it synchronously
+  /// notified a listener that calls this method, the revalidation is
+  /// deferred instead of interrupting the resolving attempt. It then runs
+  /// once that attempt has settled: when it has committed, completed
+  /// unchanged, or been blocked, or, when it waits for
+  /// [LocationObserver.canLeave] guards, once a guard has declined it, it
+  /// has committed, or a newer navigation has superseded it. Several calls
+  /// during one resolution run as one revalidation.
+  ///
+  /// A revalidation that keeps the current route, or that the resolver
+  /// blocks, does not supersede an attempt that waits for a
+  /// [LocationObserver.canLeave] guard. Only a revalidation that redirects
+  /// away from the current route supersedes it.
+  ///
+  /// Does nothing before the router has a current route.
   void revalidate() {
+    if (_isResolvingTransition) {
+      _needsRevalidation = true;
+      return;
+    }
     final currentData = nullableData;
     if (currentData == null) {
-      ++_routingVersion;
       return;
     }
     _routeTo(
@@ -331,6 +383,8 @@ class WorkingRouter extends ChangeNotifier
   /// active location owned by the nearest nested navigator. If that navigator
   /// has no active location, this falls back to the normal global [routeBack].
   void routeBackInNavigator(WorkingRouterKey routerKey) {
+    // Asserted here as well, because some cases return without routing.
+    _debugAssertNotResolvingTransition('routeBackInNavigator');
     final data = nullableData;
     if (data == null) {
       return;
@@ -414,6 +468,8 @@ class WorkingRouter extends ChangeNotifier
     bool Function(AnyLocation location) match, {
     AnyLocation? fromLocation,
   }) {
+    // Asserted here as well, because some cases return without routing.
+    _debugAssertNotResolvingTransition('a route back method');
     final data = nullableData!;
     final locations = data.routeNodes.locations;
     if (locations.length <= 1) {
@@ -506,16 +562,48 @@ class WorkingRouter extends ChangeNotifier
   /// either when it commits or, without a commit, when its resolved data
   /// equals the current data. Only completed attempts are reported to
   /// [_onTransitionCompleted].
+  ///
+  /// A revalidation that [revalidate] deferred while this attempt was
+  /// resolving runs when this method returns, unless the attempt waits for
+  /// leave guards; then it runs once the attempt has settled.
   void _routeTo({
     required WorkingRouterData targetData,
     required RouteTransitionTrigger trigger,
     RouteTransitionPolicy policy = .standard,
     IList<RouteNode>? stagedRouteNodeTree,
   }) {
-    final myVersion = ++_routingVersion;
+    _debugAssertNotResolvingTransition('a route method');
+    try {
+      _startTransitionAttempt(
+        targetData: targetData,
+        trigger: trigger,
+        policy: policy,
+        stagedRouteNodeTree: stagedRouteNodeTree,
+      );
+    } finally {
+      _runDeferredRevalidation();
+    }
+  }
+
+  void _startTransitionAttempt({
+    required WorkingRouterData targetData,
+    required RouteTransitionTrigger trigger,
+    required RouteTransitionPolicy policy,
+    required IList<RouteNode>? stagedRouteNodeTree,
+  }) {
+    // A revalidation proposes the current route. When it keeps that route or
+    // is blocked, nothing has changed, so it must not supersede an attempt
+    // that waits for its leave guards. Other attempts express a newer
+    // navigation intent and supersede it even when they change nothing.
+    final isRevalidation = trigger == RouteTransitionTrigger.revalidation;
+    // Captured before resolving, so that a navigation started from the
+    // resolver, which only release builds allow, supersedes this attempt.
+    final versionBeforeResolving = isRevalidation
+        ? _routingVersion
+        : ++_routingVersion;
     final oldData = nullableData;
 
-    final resolvedTransition = _resolveTransition(
+    final resolvedTransition = _resolveTransitionGuarded(
       oldData: oldData,
       initialData: targetData,
       initialTrigger: trigger,
@@ -550,6 +638,10 @@ class WorkingRouter extends ChangeNotifier
       _notifyTransitionCompleted(transition);
       return;
     }
+    final myVersion =
+        isRevalidation && _routingVersion == versionBeforeResolving
+        ? ++_routingVersion
+        : versionBeforeResolving;
 
     final leavingObservers = _snapshotLeavingObservers(
       oldLocations: oldData?.routeNodes.locations,
@@ -576,6 +668,66 @@ class WorkingRouter extends ChangeNotifier
           ),
         );
       }),
+    );
+  }
+
+  /// Runs a revalidation that [revalidate] deferred while a transition was
+  /// resolving.
+  ///
+  /// The revalidation runs through [_routeTo] again, which runs a
+  /// revalidation deferred during its own resolution in turn. Each deferral
+  /// needs a new [revalidate] call, so this does not loop on its own.
+  void _runDeferredRevalidation() {
+    // A navigation started from the resolver, which only release builds
+    // allow, finishes while the outer resolution still runs. The deferred
+    // revalidation then waits for that outer resolution. It also waits for
+    // the current attempt's leave guards, see _guardedRoutingVersion.
+    if (!_needsRevalidation ||
+        _isResolvingTransition ||
+        _guardedRoutingVersion == _routingVersion) {
+      return;
+    }
+    _needsRevalidation = false;
+    revalidate();
+  }
+
+  /// Runs [_resolveTransition] and records that it is running, so that
+  /// [revalidate] is deferred and navigation methods fail an assertion.
+  ({
+    WorkingRouterData data,
+    RouteTransitionPolicy policy,
+    IList<RouteRedirect> redirects,
+  })?
+  _resolveTransitionGuarded({
+    required WorkingRouterData? oldData,
+    required WorkingRouterData initialData,
+    required RouteTransitionTrigger initialTrigger,
+    required RouteTransitionPolicy initialPolicy,
+    required IList<RouteNode> routeNodeTree,
+  }) {
+    final wasResolvingTransition = _isResolvingTransition;
+    _isResolvingTransition = true;
+    try {
+      return _resolveTransition(
+        oldData: oldData,
+        initialData: initialData,
+        initialTrigger: initialTrigger,
+        initialPolicy: initialPolicy,
+        routeNodeTree: routeNodeTree,
+      );
+    } finally {
+      _isResolvingTransition = wasResolvingTransition;
+    }
+  }
+
+  void _debugAssertNotResolvingTransition(String method) {
+    assert(
+      !debugAssertNoNavigationWhileResolving || !_isResolvingTransition,
+      'WorkingRouter: $method was called while the transition resolver was '
+      'running. resolveTransition must not start a navigation; return a '
+      'RedirectTransition instead. To recheck the current route after state '
+      'changed, call revalidate(), which is deferred until the resolving '
+      'attempt has settled.',
     );
   }
 
@@ -612,7 +764,32 @@ class WorkingRouter extends ChangeNotifier
     return replace;
   }
 
+  /// Waits for the leave guards of [transition] and commits it, then runs a
+  /// revalidation that was deferred until the attempt settled.
   Future<void> _runTransitionAttempt({
+    required int routingVersion,
+    required RouteTransition transition,
+    required WorkingRouterData? oldData,
+    required List<_LocationObserverSnapshot> leavingObservers,
+    required IList<RouteNode>? stagedRouteNodeTree,
+  }) async {
+    try {
+      await _guardAndCommitTransition(
+        routingVersion: routingVersion,
+        transition: transition,
+        oldData: oldData,
+        leavingObservers: leavingObservers,
+        stagedRouteNodeTree: stagedRouteNodeTree,
+      );
+    } finally {
+      if (_guardedRoutingVersion == routingVersion) {
+        _guardedRoutingVersion = null;
+      }
+      _runDeferredRevalidation();
+    }
+  }
+
+  Future<void> _guardAndCommitTransition({
     required int routingVersion,
     required RouteTransition transition,
     required WorkingRouterData? oldData,
@@ -626,8 +803,11 @@ class WorkingRouter extends ChangeNotifier
         }
 
         final canLeave = observer.canLeave;
-        if (canLeave != null && !await canLeave()) {
-          return;
+        if (canLeave != null) {
+          _guardedRoutingVersion = routingVersion;
+          if (!await canLeave()) {
+            return;
+          }
         }
 
         if (routingVersion != _routingVersion) {
@@ -1975,6 +2155,12 @@ class NestedWorkingRouterSailor extends ChangeNotifier
 /// an attempt, including attempts that are later blocked, declined by a leave
 /// guard, or superseded. Use [TransitionCompletedCallback] to react to
 /// attempts that went through.
+///
+/// It must not start a navigation: calling [WorkingRouter.routeTo], another
+/// route method, or [WorkingRouter.refresh] while it runs fails an assertion.
+/// Reading state in it may synchronously notify listeners that call
+/// [WorkingRouter.revalidate]; that revalidation is deferred until the
+/// resolving attempt has settled.
 typedef TransitionResolver =
     TransitionDecision Function(
       WorkingRouter router,
