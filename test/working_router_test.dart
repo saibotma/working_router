@@ -6330,6 +6330,50 @@ void main() {
     }
 
     testWidgets(
+      'does not recheck the destination of a navigation waiting for canLeave '
+      'after it commits when called while the resolver resolves it',
+      (tester) async {
+        final leave = Completer<bool>();
+        var notifyDuringResolve = false;
+        var destinationIsForbidden = false;
+        late final WorkingRouter router;
+        router = _buildRouter(
+          resolveTransition: (_, request) {
+            if (notifyDuringResolve) {
+              notifyDuringResolve = false;
+              router.revalidate();
+            }
+            if (destinationIsForbidden && request.to.uri.path == '/c') {
+              return RedirectTransition.toUri(
+                Uri(path: '/'),
+                policy: .mandatory,
+              );
+            }
+            return const AllowTransition();
+          },
+          canLeave: () => leave.future,
+        );
+
+        await _pumpRouterApp(tester, router);
+        router.routeToStatic(Uri(path: '/a/b'));
+        await tester.pumpAndSettle();
+
+        notifyDuringResolve = true;
+        router.routeToStatic(Uri(path: '/c'));
+        await tester.pump();
+
+        // State forbids the destination while canLeave waits. A revalidation
+        // then checks only the current route.
+        destinationIsForbidden = true;
+        router.revalidate();
+        leave.complete(true);
+        await tester.pumpAndSettle();
+
+        expect(router.nullableData?.uri.path, '/c');
+      },
+    );
+
+    testWidgets(
       'keeps a navigation waiting for canLeave when called while the resolver '
       'resolves it and the resolver blocks the revalidation',
       (tester) async {
