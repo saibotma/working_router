@@ -863,14 +863,18 @@ route and does not consult its leave guards.
 to call from a listener of the state that the resolver reads. Reading that
 state in the resolver can notify such a listener synchronously, while the
 resolver runs. The router then defers the revalidation instead of interrupting
-the resolving attempt, and runs it once that attempt has settled: when it has
-committed, completed unchanged, or been blocked, or, when it waits for
-`canLeave` guards, once a guard has declined it, it has committed, or a newer
-navigation has superseded it. Several calls during one resolution run as one
-revalidation. A revalidation that keeps the
-current route, or that the resolver blocks, does not supersede an attempt that
-waits for a `canLeave` guard, such as an unsaved-changes confirmation. Only a
-revalidation that redirects away from the current route supersedes it.
+the resolving attempt, and runs it as soon as the resolver has returned: after
+the attempt has committed, completed unchanged, or been blocked, or, when the
+attempt waits for `canLeave` guards, while it waits. It then rechecks the route
+that is still current, not the destination of the waiting attempt. Several
+calls during one resolution run as one revalidation. A revalidation that keeps
+the current route, or that the resolver blocks, does not supersede an attempt
+that waits for a `canLeave` guard, such as an unsaved-changes confirmation.
+Only a revalidation that redirects away from the current route supersedes it.
+A redirect with `RouteTransitionPolicy.mandatory` then leaves the route without
+waiting for the confirmation, so that a route that is no longer allowed does not
+stay visible behind it. A redirect with `RouteTransitionPolicy.standard`
+consults the `canLeave` guards again, and the route stays until they allow it.
 
 `router.refresh()` also revalidates the current route, but against a rebuilt
 route-node tree and always with `RouteTransitionPolicy.mandatory`. The rebuilt
