@@ -213,13 +213,15 @@ the change:
 - for other surfaces, the request and response, the command output, or the
   rendered message.
 
-Caption each capture with what it shows: the state, the account or role when the
-product has several, the platform, and the size and text size, such as
-`iPhone, 320×693, AX1`. Leave out unchanged screens and captures that show the
-same thing as another. Before you share or upload a capture, remove secrets,
-such as passwords, tokens, cookies, and authorization headers, and data of real
-people from it. `pr-description` says where each capture goes in the
-description; upload them as the forge skill's `Uploads` describes.
+Keep each capture's caption to a brief label with what it shows — the state, the
+account or role when the product has several, the platform, and the size and
+text size, such as `Empty board, iPhone, 320×693, AX1` — without narrating
+everything visible in the image or repeating surrounding text. Leave out
+unchanged screens and captures that show the same thing as another. Before you
+share or upload a capture, remove secrets, such as passwords, tokens, cookies,
+and authorization headers, and data of real people from it. `pr-description`
+says where each capture goes in the description; upload them as the forge
+skill's `Uploads` describes.
 
 Evidence holds for the revision it was captured on. When a later change, such as
 a review fix or an addressed comment, affects a verified behavior, run its

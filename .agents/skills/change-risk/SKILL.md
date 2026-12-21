@@ -32,13 +32,17 @@ Changes that a revert does not undo:
 
 ## Dependencies
 
-A direct dependency added or removed, or its version or version constraint
-changed; an added, removed, or changed override or resolution that pins another
-dependency, such as `dependency_overrides` or `pnpm.overrides`; a changed pinned
-SDK or framework version, such as the Flutter version; and changes to vendored
-or forked third-party code. Comments, formatting, and reordering in a manifest,
-changes only to a lockfile, and build tool versions, such as the Gradle wrapper
-or the package manager, are not dependency changes.
+A direct dependency added, or its version or version constraint changed; an
+added, removed, or changed override or resolution that pins another dependency,
+such as `dependency_overrides` or `pnpm.overrides`; a changed pinned SDK or
+framework version, such as the Flutter version; and added or changed vendored or
+forked third-party code. Removing a direct dependency, deleting vendored or
+forked third-party code, or removing an entire package, module, or app together
+with its manifest — including any overrides or pinned SDK or framework versions
+that belonged only to it — is not a dependency change; dependency changes in
+remaining packages still are. Comments, formatting, and reordering in a
+manifest, changes only to a lockfile, and build tool versions, such as the
+Gradle wrapper or the package manager, are also not dependency changes.
 
 ## Sensitive changes
 
