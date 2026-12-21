@@ -130,3 +130,14 @@ because a video cannot have alt text. Reference each file by its local path in
 the body, such as `![Login error](./login.png)`, so `gh` replaces the path with
 the uploaded asset; without a reference, `gh` appends the attachment to the
 body. When `gh` is older, prompt the user to update it before continuing.
+
+## Description Limit
+
+A PR body and each PR comment have a hard limit of 65,536 characters.
+`gh pr edit` can still save a PR body over that limit, but GitHub's web UI then
+rejects edits, including ticking task list checkboxes. Keep a saved PR body at
+most 60,000 characters and never above 65,536 characters, and keep any PR
+comment within 65,536 characters. Count characters after uploading attachments,
+because each `--attach` replaces a local path with an uploaded asset URL of
+about 80 characters; when checking a draft before upload, count each un-uploaded
+local attachment path as at least 80 characters.

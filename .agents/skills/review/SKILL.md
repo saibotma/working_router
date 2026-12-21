@@ -101,12 +101,15 @@ judge meets, as [Review Passes](#review-passes) describes:
   integration.
 - Run `intent_reviewer` when the candidate implements an issue.
 - Run `upstream_reviewer` when the candidate adds or changes dependency
-  overrides, git dependencies, version pins, or patched or vendored code; adds
-  code that works around behavior of a dependency; implements functionality that
-  a dependency already provides or arguably should provide; or implements
-  functionality that an established option the repository does not use already
-  provides. A dependency is anything the repository builds on: a language,
-  framework, library, package, platform, tool, or external service that it uses.
+  overrides, git dependencies, version pins, patched or vendored code, or
+  workaround markers; adds non-trivial code that works around a bug or gap in a
+  dependency; implements functionality that a dependency already provides or
+  arguably should provide; or implements functionality that an established
+  option the repository does not use already provides. A dependency is anything
+  the repository builds on: a language, framework, library, package, platform,
+  tool, or external service that it uses. Do not run it solely for trivial
+  defensive configuration or normal integration within a dependency's documented
+  design.
 - Run every project reviewer whose trigger applies. Projects list their own
   conditional reviewers in a table under `Project reviewers` in this skill's
   extension, each with a name, a definition file, and a trigger, for concerns
@@ -216,9 +219,27 @@ an earlier pass; never continue an earlier reviewer's task.
 
 Each reviewer role is defined once in
 `.agents/skills/review/references/reviewers/`, or for project reviewers in the
-definition file that the `Project reviewers` table names. Every reviewer runs on
-`gpt-6.1-sol` with `xhigh` reasoning effort, regardless of the main agent's
-model, in a fresh subagent context; do not fork the main agent's full context.
+definition file that the `Project reviewers` table names. Read the
+`orchestration` skill's `Models` section and choose the reviewers' provider,
+model, and reasoning option from its review rules, checking
+`orchestrator_capabilities` and preferring a provider (`driverKind`) that did
+not contribute to the work in that reviewer's scope when a non-contributing
+trusted model is available. If the `orchestration` skill is not installed, check
+`orchestrator_capabilities` and pass the matching runnable provider's
+`providerInstanceId` (`canRunChildTask` is `true`, and
+`canRunCrossProviderChildTask` is `true` when it differs from the current
+thread's) and reasoning option, honoring any model or reasoning level the user
+explicitly names. When the user has not named a model, match runnable providers
+by `driverKind` in this order — `codex` (`gpt-6.3-astra`, `reasoningEffort`
+`high`), `antigravity` (`gemini-4-neon`, `thought_level` `high`), `claudeAgent`
+(`claude-opus-5-5`, `effort` `high`) — using only models returned by
+`orchestrator_capabilities` (supporting any user-requested reasoning level,
+checking with `search` at most once per missing trusted model per capability
+snapshot and reusing the result across reviewers and passes until capabilities
+are refreshed when a runnable provider reports `omittedModels` greater than zero
+without showing its listed model) and preferring a non-contributing provider.
+Every reviewer runs in a fresh subagent context; do not fork the main agent's
+full context.
 
 | Reviewer                    | Definition                                                       |
 | --------------------------- | ---------------------------------------------------------------- |
@@ -237,16 +258,24 @@ model, in a fresh subagent context; do not fork the main agent's full context.
 The review gate does not run `pr_description_reviewer`; the `pr-description`
 skill runs it in its review loop.
 
-Run them with the `t3-code` MCP `delegate_task` tool, one task per reviewer:
-`target.providerInstanceId` `codex`, `target.model` `gpt-6.1-sol`,
-`target.options.reasoningEffort` `xhigh`, `role` `review`, and `mode` `async`.
-Always set the reasoning effort explicitly, because the model's default effort
-is lower. Name the reviewer in the task title. Begin the task prompt with an
-instruction to read and follow the reviewer's definition file, then add the
-review packet, inline or as a file the reviewer can read. Start all reviewers of
-a pass before collecting their results. If a reviewer cannot run on
-`gpt-6.1-sol`, do not report the review complete; ask the user whether to
-proceed with a local-only review fallback.
+Run them with the `t3-code` MCP `delegate_task` tool, one task per reviewer,
+with the chosen `target.providerInstanceId`, `target.model`, and
+`target.options`, `role` `review`, and `mode` `async`. Set the reasoning option
+explicitly, because a model's default effort can be lower. Name the reviewer in
+the task title. Begin the task prompt with an instruction to read and follow the
+reviewer's definition file, then add the review packet, inline or as a file the
+reviewer can read. Start all reviewers of a pass before collecting their
+results. If launching a reviewer fails because the selected provider or model is
+unavailable, refresh `orchestrator_capabilities` and exclude the failed target:
+for automatic selection, reapply the review selection order against the
+refreshed capabilities (re-running the targeted `search` once if a runnable
+provider still omits its listed model); for a user-named model, retry only
+another eligible provider offering it. If no eligible model (a model the user
+explicitly named, or otherwise one of the three trusted models) can run
+delegated reviewers, or the selected review provider fails for another reason,
+do not report the review complete, silently switch providers, or fall back to an
+untrusted model; ask the user how to proceed, such as whether to use another
+model or a local-only review fallback.
 
 ## Finding Verification
 
@@ -300,11 +329,14 @@ A finding that the code breaks a rule does not justify every fix that satisfies
 the rule. If the fix would make the code worse, push back to the reviewer
 instead of applying it, and ask the user if you still disagree.
 
-Treat `upstream_reviewer` findings about a missing, incomplete, or unverified
-workaround marker as blocking. Treat its other findings as advisory even though
-they concern the candidate. Also record those about a workaround on the
-workaround's issue. Report an option the repository does not use that provides
-the functionality to the user as a decision on adopting it, without an issue.
+Treat `upstream_reviewer` findings about an incomplete or unverified workaround
+marker, or a missing marker on a clear workaround (as `upstream_reviewer`
+defines it), as blocking. Treat its other findings as advisory even though they
+concern the candidate, including borderline suggestions to track small custom
+code or configuration as a workaround. Also record advisories about a tracked
+workaround on the workaround's issue. Report an option the repository does not
+use that provides the functionality to the user as a decision on adopting it,
+without an issue.
 
 Only blocking findings enter the automatic fix loop. An advisory-only reviewer
 result counts as passed for the candidate, but its advisories must remain in the

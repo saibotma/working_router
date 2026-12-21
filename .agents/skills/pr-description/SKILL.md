@@ -8,7 +8,12 @@ description:
 # PR Description
 
 Check the existing title and description against the resulting net diff. Update
-stale or incomplete metadata; leave already accurate metadata unchanged. Write
+stale or incomplete metadata; leave already accurate metadata unchanged. When
+the live description already has a valid reviewed baseline under
+[Review Loop](#review-loop) and committed `.merge-risk` rules have not changed
+since that baseline, scope follow-up updates to what changed since that baseline
+— the net-diff delta, affected claims, links, ticks, risk label, and new user
+decisions — instead of re-auditing or capturing untouched parts of the PR. Write
 the title, description, and risk label to the PR only after the
 [review loop](#review-loop) passes.
 
@@ -16,10 +21,10 @@ The reviewer agreed to the plan but may return to the PR days later. When the PR
 implements an issue, the issue is the spec: the reviewer agreed to it, and the
 `review` skill's intent reviewer has checked the changes against it. Beyond a
 short TL;DR that brings the reviewer back into context, never restate the spec.
-Write only what the author knows and the reviewer cannot get from the issue: the
-merge risk, what needs a human, and evidence that the critical behavior works.
-Keep every section and item as short as its content allows, so a human can read
-and reason about it quickly.
+Write only what the author knows and the reviewer cannot get from the issue:
+what is hard to undo, notable production risks, what needs a human, and evidence
+that the critical behavior works. Keep every section and item as short as its
+content allows, so a human can read and reason about it quickly.
 
 Preserve manually authored context and useful existing structure. Add or update
 equivalent sections instead of replacing the whole description. Remove stale
@@ -42,15 +47,18 @@ and clearly identify it as discarded.
 
 ## Structure
 
-Give each visible section a `###` heading with its name, in this order. Omit a
-section when it would be empty. Do not write `None` placeholders.
+Give each visible section a `###` heading with its name, in this order. Always
+include **Hard to undo**; omit every other section when it would be empty, and
+do not write `None` placeholders.
 
 ### Visible part
 
-- **TL;DR:** two or three plain sentences on what changes for whom, written for
-  a reviewer who has forgotten the plan, not as a summary of the diff. Without
-  an issue, also say why, and add a short before/after table only when concrete
-  cases explain the change better than prose.
+- **TL;DR:** two or three plain sentences on what changes for whom — including
+  when the change is gated or limited in reach, such as behind a feature flag or
+  on a new endpoint with no callers yet — written for a reviewer who has
+  forgotten the plan, not as a summary of the diff. Without an issue, also say
+  why, and add a short before/after table only when concrete cases explain the
+  change better than prose.
 - **Spec:** a link to the issue the PR implements, such as
   `[APL-123](<issue URL>)`. Omit it without an issue.
 - **Demo:** for a change that users can see or use, a few captioned screenshots
@@ -59,25 +67,41 @@ section when it would be empty. Do not write `None` placeholders.
   without running the branch, even when nothing about it needs a human. For
   changed existing UI and for bug fixes, show before and after side by side in a
   table. Leave out captures that a 🟡 Look item shows.
-- **Risk:** the main reason for the [risk class](#risk-class) in one line. Then:
-  - `#### Reach`: who and what the change affects in production, such as every
-    customer, a background integration, or only new endpoints that nothing calls
-    yet, in one line or one short bullet per area. Name only areas whose
-    behavior changes and how far the change reaches there, not what changes in
-    detail; never add a bullet for what stays unchanged, such as everyone else,
-    or for shared code whose new behavior only listed areas use;
-  - `#### What could go wrong`: the key ways the change could fail in production
-    even after the human checks, most likely first, one bullet each with the
-    failure as a short bold label and how someone would notice it, such as an
-    error report or a support request, or that it stays silent, such as wrong
-    data;
-  - `#### Revert`: whether reverting the PR fully undoes it, for whatever reason
-    it is reverted. Write `A revert undoes everything.` when it does. Otherwise,
-    list what a revert leaves behind, such as migrated or written data, sent
-    messages, released app versions, or consumers that adopted a contract, and
-    what to do about each.
+- **Hard to undo:** every change in the PR that reverting the PR after
+  deployment does not cleanly undo, one short bullet each starting with a short
+  bold label, naming what stays behind and how to unwind or recover from it (or
+  that recovery is not possible):
+  - stored data and schema changes, such as migrations, backfills, destructive
+    drops or renames, or newly written or cached data formats that older code
+    cannot read;
+  - external and released contracts, such as API, webhook, event, or URL changes
+    once external consumers or shipped app versions rely on them, including
+    app-store release lag;
+  - external side effects, such as sent emails or notifications, billing,
+    charges, or entitlements, writes to external systems, or manual
+    infrastructure or configuration changes;
+  - rollback coupling, such as changes that break in-flight jobs, active
+    sessions, or mixed-version deployments if rolled back independently.
 
-  The class itself is the PR's [risk label](#risk-label).
+  Always include this section so the reviewer knows reversibility was checked.
+  When reverting the PR cleanly undoes everything, write only `—` (an em dash)
+  under the heading; do not list sticky code or architecture choices that a
+  follow-up PR can undo.
+
+- **Risks:** only non-obvious production risks that remain even after the tests
+  and human checks, most severe first, one short bullet each starting with a
+  short bold label:
+  - failures that stay silent in production, such as wrong data, missed
+    messages, or quiet permission or billing drift, saying how someone would
+    notice each or that it stays silent;
+  - blast radius that is wider or more severe than the TL;DR implies, such as a
+    change on a shared hot path, authentication middleware, or a background job
+    affecting every customer.
+
+  Omit this section when neither applies — do not list routine, local failures
+  that an error, alert, or revert catches, restate the [risk class](#risk-class)
+  (the PR's [risk label](#risk-label) carries it), or repeat routine reach from
+  the TL;DR.
 
 - **Needs your attention:** every item that needs a human, phrased so they can
   confirm or reject it, as a task list item, `- [ ]`, under `#### 🟡 Decide`, as
@@ -97,9 +121,14 @@ section when it would be empty. Do not write `None` placeholders.
   failure; never group several under one item, and use plain sub-bullets only
   for an item's file links and its [proof line](#item-proof). Renames, comments,
   and deleted dead code are not items. For a deviation or decision, state what
-  was specified or open, what the PR does, the rejected alternative, and why;
-  when it changes how components or systems interact, add a Mermaid diagram.
-  Omit the section when nothing needs a human.
+  was specified or open and what the PR does, then put the rejected alternative
+  and why on a new line starting with `**Rejected:**` and the reviewer's
+  question on a new line starting with `**Question:**` (end each preceding line
+  with `\` so the forge renders a single line break without loosening the task
+  list); when it changes how components or systems interact, add a Mermaid
+  diagram. For other items with multi-sentence context before the question, also
+  put the question on a new line starting with `**Question:**`; keep short
+  one-sentence questions inline. Omit the section when nothing needs a human.
 
   Link only the files where the decision or risk lives, not code that implements
   it under a targeted test. Link each to its place in the PR's diff, as the
@@ -132,10 +161,13 @@ renders the Markdown inside. Omit the block when all its sections are empty.
 
 - **Decided:** the 🟡 Decide items the user accepted by ticking them, and the
   points the user decided in their own words during the PR's work, such as by
-  approving an agent's proposal, one line each with the decision, so later
-  readers still see what was decided and why. For a decision in words, quote the
-  user and name where they wrote it, such as a T3 Code thread ID. Write them as
-  plain list items without a checkbox, because nothing is left to tick.
+  approving an agent's proposal, one short line each with the decision, so later
+  readers still see what was decided and why. For a decision in words, include
+  the user's exact quote and name where they wrote it, such as a T3 Code thread
+  link; when several decisions come from the same conversation, name that source
+  once at the top of the section instead of repeating its link on every item.
+  Write them as plain list items without a checkbox, because nothing is left to
+  tick.
 - **Agent decisions:** the material decisions the agent made that
   [Sorting](#sorting) gives no item, one line each with the decision, the
   rejected alternative, and why, as plain list items without a checkbox. A
@@ -155,6 +187,12 @@ renders the Markdown inside. Omit the block when all its sections are empty.
   - for a changed interface contract, how compatibility with its deployed
     consumers was established;
   - behavior that was not verified, with any substitute coverage.
+
+  Organize **Proof** by behavior or area for the current `HEAD`, not by commit
+  or review round. When a follow-up change re-tests or re-verifies an area,
+  update or replace its existing bullet instead of appending `Tested at <sha>`
+  or per-round entries, and do not repeat evidence already stated in an item's
+  [proof line](#item-proof) unless adding materially new coverage.
 
   Omit routine checks that CI enforces or every PR passes, such as formatting,
   linting, static analysis, compilation, test-suite runs, agent review passes,
@@ -202,7 +240,11 @@ risk.
    translations, the content and look of messages to customers such as emails
    and notifications, the look of the website or documentation site, a client
    showing, hiding, or locking controls by permissions that the server enforces,
-   and a consumer adopting an already deployed interface contract.
+   and a consumer adopting an already deployed interface contract. Pure
+   refactors and renames — such as moving files or renaming widgets, classes, or
+   translation keys — that do not change rendered UI, user-facing text, or
+   behavior are not visible changes; they neither invalidate existing captures
+   nor require new ones.
    - **Verified behavior,** such as a control that shows for one role and not
      another, or a text that appears where it should: no item; its check goes
      under **Proof**.
@@ -280,7 +322,7 @@ A `review` finding the author leaves unfixed becomes an item with its reason,
 such as `Deferred to APL-123, accept?`, under 🟡 Decide when the description is
 enough to judge it and under 🔴 Review in `Open finding` otherwise. A defect
 that already exists on `main` and that the PR does not worsen gets one line
-under **Risk** or **Limitations and follow-up** instead.
+under **Risks** or **Limitations and follow-up** instead.
 
 ### Code Owner Review
 
@@ -296,14 +338,14 @@ bold label, such as `**Migration:**`, `**Contract:**`, `**Billing:**`, or
 `**Dependency:**`, followed by its file links, as for items, and what it does in
 one line, without a question:
 
-- for a database schema change or migration, what happens to existing data and
-  whether a revert undoes it;
+- for a database schema change or migration, what happens to existing data
+  (leave what a revert leaves behind and how to recover to **Hard to undo**);
 - for an interface contract, what its consumers see change;
 - for billing, what changes for whom;
-- for a dependency, its name and `old → new`, `added`, or `removed`, a link to
-  the release notes or changelog for exactly that version range, and its
-  breaking or notable changes; for vendored code, what differs from upstream and
-  why.
+- for a dependency, its name and `old → new` or `added` (and for an override or
+  resolution, `added`, `removed`, or `changed`), a link to the release notes or
+  changelog for exactly that version range, and its breaking or notable changes;
+  for vendored code, what differs from upstream and why.
 
 An item about the same change, such as an `Agent decided` one, asks its question
 without repeating the entry's facts.
@@ -313,7 +355,10 @@ category backs up, and a changed `.merge-risk` itself. Fetch the PR's target
 branch and run
 `pnpm exec node .agents/skills/pr-description/scripts/merge-risk.mjs --base origin/<target branch>`
 from the root of the PR's checkout, so stacked PRs are judged against their own
-target. It reports the files that the project's optional `.merge-risk` lists, as
+target. Because the script reads `.merge-risk` from the working tree (following
+any symlink), ensure the rules it reads match `HEAD`'s committed `.merge-risk`
+rules before establishing or advancing a reviewed baseline. It reports the files
+that the project's optional `.merge-risk` lists, as
 [Merge risk rules](references/merge-risk.md) describes, and a changed
 `.merge-risk` itself. The file only backs up these areas for paths whose every
 change belongs to one; a project without it relies on the areas alone.
@@ -333,8 +378,13 @@ asks the user to confirm a point they already decided.
 Read the live description right before writing it. Keep each unchanged Look,
 Try, and Review item and code owner entry verbatim with its tick, write an item
 unticked when its content other than its [proof line](#item-proof) or the files
-behind it changed after it was ticked, and drop items that no longer apply. To
-find those changes, end **Needs your attention** with
+behind it changed after it was ticked, and drop items that no longer apply. A
+pure refactor or rename that moves or renames files, symbols, or translation
+keys without changing the behavior, contract, rendered UI, or text that an item
+checks keeps its tick (updating only broken file links, line ranges, or renamed
+identifiers); converting an unchanged item's inline link to an equivalent
+Markdown reference link with the same target under [Length Limit](#length-limit)
+also keeps its tick. To find those changes, end **Needs your attention** with
 `<!-- checklist-revision: <sha> -->`, the source `HEAD` the checklist describes.
 
 ### Item Proof
@@ -374,9 +424,10 @@ Update it whenever the class changes.
     the reader needs them to find something.
 - State every claim once, in the section where the reviewer needs it.
 - Put each screenshot or recording next to the claim or item it supports, such
-  as a 🟡 Decide option or a 🔴 Review risk, with a caption that says what it
-  shows, and upload it as the forge skill's `Uploads` describes. Put more than a
-  few captures for one area into a `<details>` block.
+  as a 🟡 Decide option or a 🔴 Review risk, with a brief caption label (state
+  and setup, without re-narrating the item text around it), and upload it as the
+  forge skill's `Uploads` describes. Put more than a few captures for one area
+  into a `<details>` block.
 - Record concise conclusions, evidence, and rationale, not private scratch
   reasoning.
 - When the PR implements an issue, take deviations and implementation-time
@@ -388,14 +439,80 @@ Update it whenever the class changes.
 - Update the description when a material decision is made, a meaningful problem
   is resolved or left open, validation changes, or scope changes.
 
+## Length Limit
+
+Stay within the forge skill's `Description Limit`: its target limit when one is
+defined (such as 60,000 characters on GitHub), and otherwise its hard limit;
+never exceed the hard limit. Measure the draft's length in the unit that section
+specifies (characters or UTF-8 bytes) before sending it to
+`pr_description_reviewer` (accounting for un-uploaded local attachments as that
+section describes) and verify the saved live body's length right after writing
+and uploading attachments. If the saved live body unexpectedly exceeds that
+threshold after upload expansion, tighten it, run a scoped review, and rewrite
+it so the live PR never stays over the limit.
+
+When a draft exceeds that threshold, tighten it in this order without dropping
+required human checks or evidence:
+
+1. Consolidate **Proof** into current-state area bullets and drop chronology or
+   evidence already covered by item [proof lines](#item-proof).
+2. Tighten prose in the collapsed part (**Proof**, **Decided** summaries while
+   keeping the user's exact quotes, **Agent decisions**, **Problems
+   encountered**, and **Limitations and follow-up**) and shorten verbose image
+   captions.
+3. Deduplicate repeated long URLs, such as diff links that appear several times,
+   with Markdown reference link definitions at the end of the body (converting
+   an unchanged item's inline link to an equivalent reference link with the same
+   target keeps its tick).
+4. Only if the body still exceeds that threshold after steps 1–3, move overflow
+   collapsed sections — starting with **Proof**, then **Agent decisions**,
+   **Problems encountered**, and **Decided** — into one dedicated PR
+   conversation comment that starts with `<!-- description-overflow -->` on its
+   own first line (staying within the forge's comment limit) and link that
+   comment from inside the `<details>` block, naming which sections moved there.
+   Keep each body's Markdown reference link definitions self-contained: move or
+   copy every definition used by a moved section into the overflow comment, drop
+   definitions the PR body no longer uses, and recount both bodies after the
+   split. Never move **TL;DR**, **Spec**, **Demo**, **Hard to undo**, **Risks**,
+   **Needs your attention**, **To-dos**, or the
+   `<!-- description-revision: ... -->` marker out of the PR description.
+
+   To find an existing overflow comment, prefer the comment linked from the live
+   description's `<details>` block after verifying that it belongs to the
+   current PR, was posted by the publishing account, and starts with the
+   standalone `<!-- description-overflow -->` first line. When the live
+   description has no such link, or the linked comment is missing or fails those
+   checks, scan the current PR's conversation comments for a unique comment by
+   the publishing account that starts with `<!-- description-overflow -->` on
+   its own first line so retries reuse it in place without touching unrelated
+   discussion; if none matches, post a new comment, and if more than one
+   matches, ask before editing. When no overflow comment exists yet, review in
+   two stages: first pass the overflow comment draft together with the
+   description draft (using a placeholder of typical comment-URL length so
+   length accounting stays accurate) to `pr_description_reviewer`. Once that
+   review passes, post the overflow comment (on a brand-new PR, first create the
+   PR without the `description-revision` marker, then post the overflow
+   comment), replace the placeholder with the live comment URL, recount the
+   description, run a scoped review on the linked description, and write the
+   final description with the `description-revision` marker. When an overflow
+   comment already exists, its live URL is known: review both drafts together,
+   update the comment in place, and write the description. If the full body
+   later fits within the threshold without an overflow comment, move the
+   sections back into the PR description, write and verify the saved PR
+   description first, and only then delete or update that verified overflow
+   comment.
+
 ## Review Loop
 
-Every time you apply this skill, including when the metadata stays unchanged,
-have `pr_description_reviewer` review the draft title, description, and risk
-label before writing them to the PR. Run it like any reviewer, as the `review`
-skill's Running Reviewers section describes. Pass it:
+Every time you apply this skill — except when reusing a previous passing review
+as described below — have `pr_description_reviewer` review the draft title,
+description, and risk label before writing them to the PR, including when the
+metadata stays unchanged. Run it like any reviewer, as the `review` skill's
+Running Reviewers section describes. Pass it:
 
-- the draft, and the PR's URL once the PR exists;
+- the draft (including any overflow comment draft, and its live URL once the
+  comment exists, when [Length Limit](#length-limit) moves collapsed sections to
+  a comment), and the PR's URL once the PR exists;
 - the source and target branches with the exact head and base of the net diff;
 - the issue's identifier, title, and current description, copied verbatim, when
   the PR implements one;
@@ -409,20 +526,106 @@ skill's Running Reviewers section describes. Pass it:
   decisions only when no such reference exists.
 
 Do not pass arguments for why the draft is right. Treat findings as hypotheses:
-check each against the diff and the user's decisions, fix the verified ones, and
-return the evidence for a rejected one to a new task of the reviewer. If
-disagreement remains, ask the user.
+check each against the diff and the user's decisions, fix the verified blocking
+ones, and return the evidence for a rejected one to a new task of the reviewer.
+If disagreement remains, ask the user.
 
-Review the draft again after every change until the reviewer returns `PASS`,
-each round in a new task. Tell the reviewer whether the round is a full or a
+End the description with
+`<!-- description-revision: <sha> base: <base sha> target: <target branch> target-tip: <target sha> -->`,
+recording the source `HEAD`, the net diff's merge-base with the target branch,
+the target branch name (reversibly percent-encoding `%`, whitespace, and `>`
+when writing and decoding when comparing), and the fetched
+`origin/<target branch>` commit SHA. Include it in the draft sent to
+`pr_description_reviewer` so the written description matches the reviewed draft,
+and update it only when writing a description that passed the review loop. When
+writing a description without a passing review, such as on an explicit user
+override, remove the marker so later runs do not treat the unreviewed text as a
+reviewed baseline. Human edits on the forge — checkbox ticks handled by
+[Ticks](#ticks) and manually authored context preserved by this skill — are
+trusted and do not invalidate the marker; if you know an unreviewed write
+altered live claims outside the review loop while leaving the marker intact, run
+a full review instead.
+
+Review the draft again after every change until the reviewer returns `PASS` or
+only `ADVISORY` findings, each round in a new task. Preserve `ADVISORY` findings
+from earlier rounds in the next round's packet. Both `PASS` and an advisory-only
+result count as passed: write the description and report every accumulated
+unresolved advisory from the loop to the user or the delegating thread without
+blocking on it. Tell the reviewer whether the round is a full, incremental, or
 scoped review:
 
-- **Full review:** the first round, and every round after the net diff's head or
-  base changed. The reviewer checks the whole draft and reports findings of
-  every severity.
-- **Scoped review:** a round after only the draft changed. Also pass the
-  previous draft, the reviewer's earlier findings, and how each was resolved.
-  The reviewer judges only the changed text and reports only P0 and P1 findings.
+- **Full review:** the first review of a PR's description (no valid
+  `description-revision` marker with all four fields on the live description), a
+  round where the live description lacks the required `### Hard to undo`
+  section, a round after the PR was retargeted to a different target branch, a
+  round where history was rewritten or rolled back so `<prev_head>` is no longer
+  `HEAD` or an ancestor of `HEAD`, `<prev_target_tip>` is no longer
+  `origin/<target branch>` or an ancestor of it, or the previous net diff
+  `<prev_base>..<prev_head>` cannot be reconstructed, a round where the
+  effective committed `.merge-risk` rules (following any tracked symlink)
+  changed between `<prev_head>` and `HEAD` (whether from a follow-up commit or a
+  target merge), a round where unreviewed edits outside the review loop are
+  known to have altered live claims, or when the user asks for a full review.
+  The reviewer checks the whole draft against the full net diff and reports
+  findings of every severity.
+- **Incremental review:** a follow-up update to a live description that already
+  passed `pr_description_reviewer` on the same target branch (`<prev_head>`,
+  `<prev_base>`, and `<prev_target_tip>` from the live description's
+  `description-revision` marker, when the live description includes the
+  `### Hard to undo` section, `<prev_head>` is `HEAD` or an ancestor of `HEAD`,
+  `<prev_target_tip>` is `origin/<target branch>` or an ancestor of it,
+  `<prev_base>..<prev_head>` can be reconstructed, and the effective committed
+  `.merge-risk` rules are unchanged between `<prev_head>` and `HEAD`). This
+  covers follow-up commits (`<prev_head>` → `HEAD`), target-base or target-tip
+  updates, and metadata-only updates at the same `HEAD`, `<base>`, and target
+  tip (such as editing the title or risk label, recording a new user decision,
+  or moving ticked items to **Decided**). Also pass the live title, description,
+  and risk label alongside the proposed title, description, and risk label (and
+  any live and proposed overflow comment when used), the diff from live to
+  draft, `<prev_head>`, `<prev_base>`, `<prev_target_tip>`, and the net-diff
+  delta since the last review: `<prev_head>..<HEAD>` when `<base>` equals
+  `<prev_base>` (empty for a metadata-only update), or when `<base>` moved, the
+  difference between the previously reviewed net diff
+  (`<prev_base>..<prev_head>`) and the current net diff (`<base>..<HEAD>`),
+  together with any target-side change in
+  `<prev_target_tip>..origin/<target branch>` (whether merged or unmerged) that
+  affects unchanged reviewed claims or compatibility evidence (for example, a
+  newly added consumer on the target branch affected by a contract change in the
+  PR). For contracts added, modified, or removed by the net-diff delta itself,
+  check consumers against the current fetched `origin/<target branch>` tree even
+  when `<prev_target_tip>` did not move. Everything in that net-diff delta —
+  including commits from other threads that have already landed in
+  `<prev_head>..<HEAD>` — any target-side change in
+  `<prev_target_tip>..origin/<target branch>` that affects reviewed claims or
+  compatibility evidence, every change to the title, description text, overflow
+  comment, or risk label, and every new user decision since `<prev_head>` is in
+  scope (`BLOCKING`), along with existing claims, diff links, line ranges,
+  ticks, `description-revision` marker, and `Contracts` or `Dependencies`
+  code-owner entries affected by them. Pre-existing gaps from before
+  `<prev_head>` in untouched parts of the PR (not introduced or worsened by the
+  delta) or in-progress uncommitted work on a parallel thread are reported as
+  non-blocking `ADVISORY` findings instead of blocking the update.
+- **Scoped review:** a follow-up round within the same review loop after only
+  the draft title, description, overflow comment, or risk label changed since
+  the previous round — to address findings from that round, replace a
+  first-stage overflow-comment placeholder with its live URL, or tighten a body
+  that exceeded the limit after attachment upload (same `HEAD` and `<base>`,
+  whether the previous round was a full or incremental review). Also pass the
+  previous draft, the reviewer's earlier blocking and advisory findings, and how
+  each was resolved. The reviewer judges only the changed fields, claims
+  affected by them, and whether the earlier blocking findings are resolved; it
+  reports unresolved earlier blocking findings at their original severity, and
+  new findings only at P0 and P1.
 
-When neither the net diff nor the draft changed since the reviewer last returned
-`PASS`, reuse that result instead of starting a round.
+Full-review conditions take precedence over reuse. Only when no full-review
+condition applies — and after fetching `origin/<target branch>` and checking for
+new user decisions or ticks — may you reuse the previous passing review without
+starting a round: when the proposed title, risk label, and description
+(excluding the `description-revision` marker) — and any linked overflow comment
+— match the live ones, the live description stays within the forge skill's
+`Description Limit`, there are no new user decisions to record, no target-side
+change in `<prev_target_tip>..origin/<target branch>` affects reviewed claims or
+compatibility evidence, and either `<base>` and `HEAD` did not move since
+`<prev_head>`, or `<base>` moved through a target merge where `<base>..<HEAD>`
+matches `<prev_base>..<prev_head>`. In that case, leave the live description and
+its existing `description-revision` marker untouched.
